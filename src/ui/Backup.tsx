@@ -63,7 +63,7 @@ export function BackupNudge() {
 }
 
 /** Hidden file input + confirmation: opening a backup replaces everything on this device. */
-export function useOpenBackup() {
+export function useOpenBackup(onOpened?: () => void) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<string | null>(null);
 
@@ -79,6 +79,7 @@ export function useOpenBackup() {
     try {
       const summary = await importBackup(text);
       toast(`Копия открыта: ${summary}`);
+      onOpened?.();
     } catch (err) {
       toast(err instanceof BackupError ? `Не получилось: ${err.message}` : "Не получилось открыть файл");
     }

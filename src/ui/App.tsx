@@ -1,8 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
-import { appearanceOf, useAppState } from "../store";
+import { appearanceOf, hasData, useAppState } from "../store";
 import { Home } from "./Home";
 import { Icons } from "./icons";
 import { ToastHost } from "./kit";
+import { Onboarding } from "./Onboarding";
 import { ProfileScreen } from "./Profile";
 
 type Tab = "home" | "workouts" | "food" | "progress" | "profile";
@@ -56,12 +57,27 @@ export function App() {
     window.scrollTo({ top: 0 });
   };
 
+  // The questionnaire stays open until its last screen, even though the profile is saved before the calculation.
+  const [wizard, setWizard] = useState<"first" | "edit" | null>(null);
+  useEffect(() => {
+    if (s.ready && wizard == null && !hasData(s)) setWizard("first");
+  }, [s.ready]);
+
   if (!s.ready) return null;
+
+  if (wizard) {
+    return (
+      <>
+        <Onboarding edit={wizard === "edit"} onDone={() => { setWizard(null); go("home"); }} />
+        <ToastHost />
+      </>
+    );
+  }
 
   return (
     <>
-      {tab === "home" && <Home onOpenProfile={() => go("profile")} />}
-      {tab === "profile" && <ProfileScreen />}
+      {tab === "home" && <Home onOpenProfile={() => go("profile")} onStart={() => setWizard("first")} />}
+      {tab === "profile" && <ProfileScreen onEditProfile={() => setWizard(hasData(s) ? "edit" : "first")} />}
       {(tab === "workouts" || tab === "food" || tab === "progress") && <Soon tab={tab} />}
       <nav class="tabbar" aria-label="Разделы">
         {TABS.map(({ id, label, Icon }) => (

@@ -13,7 +13,7 @@ import { DeficitGauge } from "./Gauge";
 import { Icons } from "./icons";
 import { Window } from "./kit";
 
-export function Home({ onOpenProfile }: { onOpenProfile: () => void }) {
+export function Home({ onOpenProfile, onStart }: { onOpenProfile: () => void; onStart: () => void }) {
   const s = useAppState();
   const p = profileOf(s);
   const today = epochDay();
@@ -25,21 +25,19 @@ export function Home({ onOpenProfile }: { onOpenProfile: () => void }) {
         <div class="over">{longDate(now)}</div>
         <h1>Сегодня</h1>
       </header>
-      {p ? <Today s={s} today={today} now={now} /> : <Welcome onOpenProfile={onOpenProfile} />}
+      {p ? <Today s={s} today={today} now={now} /> : <Welcome onOpenProfile={onOpenProfile} onStart={onStart} />}
     </div>
   );
 }
 
-function Welcome({ onOpenProfile }: { onOpenProfile: () => void }) {
+function Welcome({ onOpenProfile, onStart }: { onOpenProfile: () => void; onStart: () => void }) {
   return (
     <div class="card">
       <h2>Добро пожаловать в ФитМентор</h2>
-      <p>
-        Анкета, нормы питания и план тренировок появятся в следующих частях веб-версии. Уже сейчас можно открыть резервную копию из
-        Android-версии: все записи переедут на этот телефон.
-      </p>
+      <p>Заполните анкету — ФитМентор рассчитает нормы калорий, БЖУ и воды. Или откройте резервную копию из ФитМентора на другом телефоне.</p>
       <div class="actions">
-        <button class="btn" onClick={onOpenProfile}><Icons.Open /> Открыть резервную копию</button>
+        <button class="btn" onClick={onStart}><Icons.Edit /> Заполнить анкету</button>
+        <button class="btn secondary" onClick={onOpenProfile}><Icons.Open /> Открыть копию</button>
       </div>
     </div>
   );

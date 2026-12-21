@@ -145,6 +145,27 @@ export async function removeLastGlass(day = epochDay()) {
   set({ data: { ...state.data, water: state.data.water.filter((w) => w.id !== last.id) } });
 }
 
+/** Saves the questionnaire (and the norms when given) into the single profile row, id 1, as Android does. */
+export async function saveProfile(p: Profile, analysis?: ProfileAnalysis | null) {
+  const old = state.data.profiles.find((r) => r.id === 1) ?? state.data.profiles[0];
+  const analysisJson = analysis === undefined ? old?.analysisJson ?? null : analysis ? JSON.stringify(analysis) : null;
+  await putRow("profiles", { id: 1, json: JSON.stringify({ ...p, updatedAt: Date.now() }), analysisJson });
+}
+
+export async function saveAnalysis(a: ProfileAnalysis) {
+  const p = profileOf(state);
+  if (p) await saveProfile(p, a);
+}
+
+/** Android-compatible setting (goes into the backup). undefined removes it. */
+export async function setPref(key: string, value: string | undefined) {
+  const prefs = { ...state.prefs };
+  if (value === undefined) delete prefs[key];
+  else prefs[key] = value;
+  await db.setKv("prefs", prefs);
+  set({ prefs });
+}
+
 export function exportBackup(): string {
   return makeBackup(state.data, state.prefs);
 }
