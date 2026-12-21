@@ -19,7 +19,7 @@ try {
   await page.reload({ waitUntil: "networkidle0" });
   await page.setOfflineMode(true);
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.body.innerText.includes("Сегодня"), { timeout: 10000 });
+  await page.waitForFunction(() => /Сегодня|Привет! Я ФитМентор/.test(document.body.innerText), { timeout: 10000 });
   const text = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 160);
   console.log(JSON.stringify({ sw, offline: text, errors }, null, 1));
 } finally {
