@@ -10,7 +10,7 @@
   --bg: #E5EFEC;
   --card: rgba(255, 255, 255, 0.6);
   --strong: rgba(255, 255, 255, 0.88);
-  --window: rgba(233, 241, 238, 0.97);
+  --window: #E9F1EE;
   --fill: rgba(16, 50, 42, 0.065);
   --separator: rgba(16, 50, 42, 0.11);
   --track: rgba(16, 50, 42, 0.12);
@@ -31,6 +31,11 @@
   --warning: #84520A;
   --danger: #A63E28;
   --sun: #F4C86A;
+  --steps: #0E6E59;
+  --sleep: #4C53AE;
+  --heart: #A5375B;
+  --body: #C3D2CC;
+  --body-muscle: #AFC1BA;
   --knob: #FFFDF8;
   --rim-top: rgba(255, 255, 255, 0.95);
   --rim: rgba(16, 50, 42, 0.08);
@@ -53,7 +58,7 @@
   --bg: #10211F;
   --card: rgba(214, 240, 231, 0.08);
   --strong: rgba(28, 46, 43, 0.86);
-  --window: rgba(22, 39, 36, 0.97);
+  --window: #162724;
   --fill: rgba(225, 255, 245, 0.09);
   --separator: rgba(225, 255, 245, 0.13);
   --track: rgba(225, 255, 245, 0.16);
@@ -74,6 +79,11 @@
   --warning: #EBB868;
   --danger: #F7A38C;
   --sun: #E9B75C;
+  --steps: #63D3B4;
+  --sleep: #B4BAFA;
+  --heart: #F5A3BB;
+  --body: #3C514B;
+  --body-muscle: #52695F;
   --rim-top: rgba(230, 255, 246, 0.22);
   --rim: rgba(225, 255, 245, 0.07);
   --shadow: 0 16px 26px -12px rgba(0, 0, 0, 0.5);

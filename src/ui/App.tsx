@@ -6,6 +6,7 @@ import { Icons } from "./icons";
 import { ToastHost } from "./kit";
 import { Onboarding } from "./Onboarding";
 import { ProfileScreen } from "./Profile";
+import { WorkoutsTab } from "./workouts/WorkoutsTab";
 
 type Tab = "home" | "workouts" | "food" | "progress" | "profile";
 
@@ -84,10 +85,11 @@ export function App() {
 
   return (
     <>
-      {tab === "home" && <Home onOpenProfile={() => go("profile")} onStart={() => setWizard("first")} />}
+      {tab === "home" && <Home onOpenProfile={() => go("profile")} onStart={() => setWizard("first")} onOpenWorkouts={() => go("workouts")} />}
       {tab === "profile" && <ProfileScreen onEditProfile={() => setWizard(hasData(s) ? "edit" : "first")} />}
       {tab === "food" && (hasData(s) ? <FoodTab /> : <NeedProfile title="Питание" onStart={() => setWizard("first")} />)}
-      {(tab === "workouts" || tab === "progress") && <Soon tab={tab} />}
+      {tab === "workouts" && (hasData(s) ? <WorkoutsTab /> : <NeedProfile title="Тренировки" onStart={() => setWizard("first")} />)}
+      {tab === "progress" && <Soon tab={tab} />}
       <nav class="tabbar" aria-label="Разделы">
         {TABS.map(({ id, label, Icon }) => (
           <button class={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
@@ -107,7 +109,7 @@ function NeedProfile({ title, onStart }: { title: string; onStart: () => void })
       <header class="screen-head"><h1>{title}</h1></header>
       <div class="card">
         <h2>Сначала анкета</h2>
-        <p>Чтобы считать калории и нормы, ФитМентору нужны ваш рост, вес и цель.</p>
+        <p>Чтобы считать нормы и составлять план, ФитМентору нужны ваш рост, вес и цель.</p>
         <div class="actions"><button class="btn" onClick={onStart}>Заполнить анкету</button></div>
       </div>
     </div>

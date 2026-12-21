@@ -4,7 +4,9 @@ import { makeBackup, readBackup } from "./backup";
 import { epochDay } from "./dates";
 import * as db from "./db";
 import type { TableName, Tables } from "./db";
-import { DEFAULT_PROFILE, GLASS_ML, type FoodRow, type MyFoodRow, type Profile, type ProfileAnalysis, type WorkoutPlan } from "./model";
+import {
+  DEFAULT_PROFILE, GLASS_ML, type FoodRow, type MyFoodRow, type Profile, type ProfileAnalysis, type WorkoutLogRow, type WorkoutPlan,
+} from "./model";
 
 export type Data = { [T in TableName]: Tables[T][] };
 
@@ -207,6 +209,66 @@ export async function saveProfile(p: Profile, analysis?: ProfileAnalysis | null)
 export async function saveAnalysis(a: ProfileAnalysis) {
   const p = profileOf(state);
   if (p) await saveProfile(p, a);
+}
+
+/** Saves answers that don't affect the norms: keeps updatedAt, so no «анкета изменилась» prompts (ProfileRepository.saveQuiet). */
+export async function saveProfileQuiet(p: Profile) {
+  const old = state.data.profiles.find((r) => r.id === 1) ?? state.data.profiles[0];
+  const oldP = profileOf(state);
+  await putRow("profiles", { id: old?.id ?? 1, json: JSON.stringify({ ...p, updatedAt: oldP?.updatedAt ?? p.updatedAt }), analysisJson: old?.analysisJson ?? null });
+}
+
+/** New norms after a weigh-in: the questionnaire itself didn't change, so updatedAt stays. */
+export async function saveAnalysisQuiet(a: ProfileAnalysis) {
+  const old = state.data.profiles.find((r) => r.id === 1) ?? state.data.profiles[0];
+  if (old) await putRow("profiles", { ...old, analysisJson: JSON.stringify(a) });
+}
+
+// ---------------------------------------------------------------- workout plan and log
+
+/** The single plan row (PlanEntity id 1). */
+export async function savePlan(p: WorkoutPlan) {
+  const old = state.data.plans[0];
+  await putRow("plans", { id: old?.id ?? 1, json: JSON.stringify(p) });
+}
+
+export async function addWorkoutLog(row: Omit<WorkoutLogRow, "id">): Promise<WorkoutLogRow> {
+  const saved = { ...row, id: db.nextId(state.data.workoutLogs) } as WorkoutLogRow;
+  await putRow("workoutLogs", saved);
+  return saved;
+}
+
+export async function deleteWorkoutLog(id: number) {
+  await db.remove("workoutLogs", id);
+  set({ data: { ...state.data, workoutLogs: state.data.workoutLogs.filter((l) => l.id !== id) } });
+}
+
+// ---------------------------------------------------------------- weight (ProgressRepository)
+
+/** One weight per day (a second record for the day replaces the first); any past date. */
+export async function addWeight(kg: number, day = epochDay()) {
+  const rounded = Math.round(kg * 10) / 10;
+  const sameDay = state.data.weights.filter((w) => w.epochDay === day);
+  for (const w of sameDay) await db.remove("weights", w.id);
+  const rest = state.data.weights.filter((w) => w.epochDay !== day);
+  const row = { id: db.nextId(state.data.weights), epochDay: day, createdAt: Date.now(), kg: rounded };
+  await db.put("weights", row);
+  set({ data: { ...state.data, weights: [...rest, row] } });
+  await syncProfileWeight();
+}
+
+export async function deleteWeight(id: number) {
+  await db.remove("weights", id);
+  set({ data: { ...state.data, weights: state.data.weights.filter((w) => w.id !== id) } });
+  await syncProfileWeight();
+}
+
+/** The questionnaire weight follows the latest-dated weigh-in, without touching updatedAt. */
+async function syncProfileWeight() {
+  const p = profileOf(state);
+  if (!p || !state.data.weights.length) return;
+  const kg = currentWeight(state, p);
+  if (kg !== p.weightKg) await saveProfileQuiet({ ...p, weightKg: kg });
 }
 
 /** Android-compatible setting (goes into the backup). undefined removes it. */

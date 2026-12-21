@@ -12,8 +12,11 @@ import { BackupNudge } from "./Backup";
 import { DeficitGauge } from "./Gauge";
 import { Icons } from "./icons";
 import { Window } from "./kit";
+import { changeLine } from "../calc/weight";
+import { RecordWeightDialog, WeightDialog } from "./weight/Weight";
+import { TodayWorkoutCard, todayWorkout } from "./workouts/WorkoutsTab";
 
-export function Home({ onOpenProfile, onStart }: { onOpenProfile: () => void; onStart: () => void }) {
+export function Home({ onOpenProfile, onStart, onOpenWorkouts }: { onOpenProfile: () => void; onStart: () => void; onOpenWorkouts: () => void }) {
   const s = useAppState();
   const p = profileOf(s);
   const today = epochDay();
@@ -25,7 +28,7 @@ export function Home({ onOpenProfile, onStart }: { onOpenProfile: () => void; on
         <div class="over">{longDate(now)}</div>
         <h1>Сегодня</h1>
       </header>
-      {p ? <Today s={s} today={today} now={now} /> : <Welcome onOpenProfile={onOpenProfile} onStart={onStart} />}
+      {p ? <Today s={s} today={today} now={now} onOpenWorkouts={onOpenWorkouts} /> : <Welcome onOpenProfile={onOpenProfile} onStart={onStart} />}
     </div>
   );
 }
@@ -43,7 +46,8 @@ function Welcome({ onOpenProfile, onStart }: { onOpenProfile: () => void; onStar
   );
 }
 
-function Today({ s, today, now }: { s: State; today: number; now: Date }) {
+function Today({ s, today, now, onOpenWorkouts }: { s: State; today: number; now: Date; onOpenWorkouts: () => void }) {
+  const tw = todayWorkout();
   const p = profileOf(s)!;
   const a = analysisOf(s) ?? baseAnalysis(p);
   const weightKg = currentWeight(s, p);
@@ -79,6 +83,8 @@ function Today({ s, today, now }: { s: State; today: number; now: Date }) {
           <Macro name="Углеводы" value={eaten.carbs} of={b.dayNorm.carbsG} color="var(--carbs)" />
         </div>
       </section>
+
+      {tw && <TodayWorkoutCard title={tw.title} details={tw.details} done={tw.done} onClick={onOpenWorkouts} />}
 
       {backupDue(s) && <BackupNudge />}
 
@@ -132,26 +138,26 @@ function WaterCard({ s, today, norm }: { s: State; today: number; norm: number }
   );
 }
 
+/** Current weight; tap — the weight window, «+» — record a weigh-in (HomeTab WeightTile). */
 function WeightCard({ s }: { s: State }) {
+  const [open, setOpen] = useState<null | "view" | "record">(null);
+  const p = profileOf(s)!;
   const list = [...s.data.weights].sort((a, b) => a.epochDay - b.epochDay || a.createdAt - b.createdAt);
   const last = list[list.length - 1];
-  const first = list[0];
+  const hint = changeLine(s.data.weights);
   return (
-    <section class="card">
+    <>
+    <section class="card tappable" onClick={() => setOpen("view")}>
       <div class="label"><Icons.Scale /> Вес</div>
-      {last ? (
-        <>
-          <div class="big" style={{ marginTop: 12 }}>{dec(last.kg, 1)} <span class="of">кг</span></div>
-          <div class="muted">{shortDate(dateOf(last.epochDay))}</div>
-          {first !== last && (
-            <div class="muted small" style={{ marginTop: 6 }}>
-              {last.kg - first.kg <= 0 ? "−" : "+"}{dec(Math.abs(last.kg - first.kg), 1)} кг с {shortDate(dateOf(first.epochDay))}
-            </div>
-          )}
-        </>
-      ) : (
-        <p>Взвешиваний пока нет. Записывать вес можно будет во вкладке «Прогресс».</p>
-      )}
+      <div class="big" style={{ marginTop: 12 }}>{dec(last?.kg ?? currentWeight(s, p), 1)} <span class="of">кг</span></div>
+      <div class="muted small">{last ? shortDate(dateOf(last.epochDay)) : "из анкеты"}</div>
+      <div class="muted small" style={{ marginTop: 6 }}>{hint ?? "Нажмите «+», чтобы записать вес"}</div>
+      <div class="row" style={{ marginTop: 12 }}>
+        <button class="round accent-solid" aria-label="Записать вес" onClick={(e) => { e.stopPropagation(); setOpen("record"); }}><Icons.Plus /></button>
+      </div>
     </section>
+    {open === "view" && <WeightDialog onClose={() => setOpen(null)} />}
+    {open === "record" && <RecordWeightDialog onClose={() => setOpen(null)} />}
+    </>
   );
 }

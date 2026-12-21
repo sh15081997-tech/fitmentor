@@ -11,7 +11,7 @@ const fixtures = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 
 describe("резервная копия", () => {
   it("веб-копия читается обратно без потерь", () => {
-    const text = demoBackup(new Date(2026, 11, 17, 12, 0));
+    const text = demoBackup(new Date(2026, 11, 17, 12, 0), {}, false);
     const r = readBackup(text);
     expect(r.data.profiles).toHaveLength(1);
     expect(r.data.food).toHaveLength(2);

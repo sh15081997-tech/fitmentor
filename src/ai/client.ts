@@ -13,12 +13,18 @@ export interface AiSettings { provider: AiProvider; prefs: Record<string, string
 
 const noKey = (p: AiProvider) => new AiError(p === "CLAUDE" ? "Ключ API не задан. Добавьте его в разделе «Профиль → ИИ»." : `Ключ ${TITLE[p]} не задан. Добавьте его в разделе «Профиль → ИИ».`);
 
-/** One request; with [schema] the answer is a JSON document; [images] = JPEG photos (base64) sent with the text. */
-export async function ask(s: AiSettings, task: AiTask, system: string, user: string, schema?: object, maxTokens = 16_000, images: string[] = []): Promise<AiReply> {
+/**
+ * One request; with [schema] the answer is a JSON document; [images] = JPEG photos (base64) sent with the text.
+ * [onProgress] gets the number of characters received so far (Claude streams; the others answer at once).
+ */
+export async function ask(
+  s: AiSettings, task: AiTask, system: string, user: string, schema?: object, maxTokens = 16_000, images: string[] = [],
+  onProgress?: (chars: number) => void,
+): Promise<AiReply> {
   const key = await getKey(s.provider);
   if (!key) throw noKey(s.provider);
   switch (s.provider) {
-    case "CLAUDE": return askClaude(key, s.prefs, task, system, user, schema, maxTokens, images);
+    case "CLAUDE": return askClaude(key, s.prefs, task, system, user, schema, maxTokens, images, onProgress);
     case "GEMINI": return askGemini(key, s.prefs, task, system, user, schema, maxTokens, images);
     default: return askCompat(s.provider, key, s.prefs, task, system, user, schema, maxTokens, images);
   }
@@ -70,7 +76,10 @@ function claudeError(e: unknown): string {
   return `Ошибка: ${(e as Error)?.message ?? e}`;
 }
 
-async function askClaude(key: string, prefs: Record<string, string>, task: AiTask, system: string, user: string, schema: object | undefined, maxTokens: number, images: string[]): Promise<AiReply> {
+async function askClaude(
+  key: string, prefs: Record<string, string>, task: AiTask, system: string, user: string, schema: object | undefined, maxTokens: number, images: string[],
+  onProgress?: (chars: number) => void,
+): Promise<AiReply> {
   const model = CLAUDE_MODELS[(prefs[`model_${task}`] as keyof typeof CLAUDE_MODELS) ?? ""] ?? CLAUDE_MODELS[TASKS[task].model];
   const lvl = parseLevel(prefs[`level_CLAUDE_${task}`]);
   const effort = (lvl === "LOW" || lvl === "MEDIUM" || lvl === "HIGH" ? lvl : TASKS[task].effort).toLowerCase() as "low" | "medium" | "high";
@@ -81,8 +90,8 @@ async function askClaude(key: string, prefs: Record<string, string>, task: AiTas
     throw new AiError("Не получилось загрузить модуль Claude. Проверьте интернет и попробуйте ещё раз.");
   }
 
-  const send = (withFallback: boolean) =>
-    c.beta.messages
+  const send = (withFallback: boolean) => {
+    const stream = c.beta.messages
       .stream({
         model: model.id,
         max_tokens: maxTokens,
@@ -96,8 +105,13 @@ async function askClaude(key: string, prefs: Record<string, string>, task: AiTas
         output_config: { effort, ...(schema ? { format: { type: "json_schema" as const, schema: schema as Record<string, unknown> } } : {}) },
         // If the model declines, the server retries on a suitable fallback model.
         ...(withFallback && model.supportsFallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
-      })
-      .finalMessage();
+      });
+    if (onProgress) {
+      let chars = 0;
+      stream.on("text", (delta: string) => { chars += delta.length; onProgress(chars); });
+    }
+    return stream.finalMessage();
+  };
 
   let message;
   try {

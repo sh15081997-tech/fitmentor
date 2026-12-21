@@ -1,10 +1,12 @@
 // Made-up data for screenshots and checks (only in the development build, via ?demo).
 import { makeBackup } from "./backup";
-import { epochDay } from "./dates";
-import { DEFAULT_PROFILE, type Profile } from "./model";
+import { dateOf, epochDay } from "./dates";
+import { DEFAULT_PROFILE, type PlanExercise, type PlanWorkout, type Profile, type WorkoutLogRow, type WorkoutPlan } from "./model";
 import { importBackup, snoozeBackup } from "./store";
+import { dayOf, formatWeight, mondayOf, weekOf, weekday } from "./workouts/schedule";
 
-export function demoBackup(now = new Date(), prefs: Record<string, string> = {}): string {
+/** [withWorkouts] = false gives the file the Android test WebBackupTest expects (no plan, no workouts). */
+export function demoBackup(now = new Date(), prefs: Record<string, string> = {}, withWorkouts = true): string {
   const today = epochDay(now);
   const t = now.getTime();
   const profile: Profile = {
@@ -27,14 +29,92 @@ export function demoBackup(now = new Date(), prefs: Record<string, string> = {})
   }));
   const water = [0, 1, 2, 3, 4].map((i) => ({ id: i + 1, epochDay: today, createdAt: t - (5 - i) * 3_600_000, ml: 250 }));
   const weights = [86.4, 86.0, 85.6, 85.1, 84.6, 84.3].map((kg, i) => ({ id: i + 1, epochDay: today - 25 + i * 5, createdAt: t - (25 - i * 5) * 86_400_000, kg }));
+  const plan = demoPlan(today, profile.updatedAt);
+  const workoutLogs = withWorkouts ? demoLogs(plan, today) : [];
+  const plans = withWorkouts ? [{ id: 1, json: JSON.stringify(plan) }] : [];
   return makeBackup(
     {
       profiles: [{ id: 1, json: JSON.stringify(profile), analysisJson: JSON.stringify(analysis) }],
-      plans: [], workoutLogs: [], food, myFoods: [], water, weights, reviews: [], healthDays: [], achievements: [], advisorFavorites: [],
+      plans, workoutLogs, food, myFoods: [], water, weights, reviews: [], healthDays: [], achievements: [], advisorFavorites: [],
     },
     prefs,
     t,
   );
+}
+
+type Ex = [name: string, sets: number, reps: string, kg: number, rest: number, catalogId: number, muscle: string];
+const ex = ([name, sets, reps, weightKg, restSec, catalogId, muscle]: Ex): PlanExercise => ({
+  name, sets, reps, weightKg, restSec, kcal: 25, catalogId, muscle,
+  technique: "Спина прямая, движение плавное, без рывков. Типичная ошибка — слишком большой вес и неполная амплитуда.",
+  notes: "При дискомфорте уменьшите вес.",
+});
+
+/** A plan with today as a workout day, started three weeks ago. */
+function demoPlan(today: number, profileUpdatedAt: number): WorkoutPlan {
+  const d0 = weekday(today);
+  const days = [d0, ((d0 + 1) % 7) + 1, ((d0 + 3) % 7) + 1].sort((a, b) => a - b);
+  const w = (dayOfWeek: number, title: string, list: Ex[]): PlanWorkout => ({
+    dayOfWeek, title, location: "Дома", durationMin: 55, kcal: 320,
+    warmup: "5 минут: марш на месте, круги руками, наклоны, подъёмы на носки.",
+    cooldown: "5 минут: растяжка ног, спины и плеч, спокойное дыхание.",
+    exercises: list.map(ex),
+  });
+  const workouts = (k: number): PlanWorkout[] => [
+    w(days[0], "Верх тела", [
+      ["Жим гантелей лёжа", 3, "10", 12 + k * 2, 90, 207, "CHEST"],
+      ["Тяга в наклоне на блоке сидя", 3, "12", 30 + k * 5, 90, 586, "BACK"],
+      ["Жим гантели одной рукой стоя", 3, "10", 8 + k, 60, 220, "SHOULDERS"],
+      ["Сгибание рук с гантелями", 3, "12", 8, 60, 209, "ARMS"],
+      ["Обратные отжимания от скамьи", 3, "до отказа", 0, 60, 65, "ARMS"],
+    ]),
+    w(days[1], "Ноги и пресс", [
+      ["Приседания с гантелями", 4, "12", 14 + k * 2, 90, 232, "LEGS"],
+      ["Выпады с гантелями", 3, "на каждую ногу 10", 10, 90, 215, "LEGS"],
+      ["Жим ногами", 3, "12", 80, 90, 386, "LEGS"],
+      ["Ягодичный мостик", 3, "15", 0, 45, 81, "LEGS"],
+      ["Скручивания", 3, "20", 0, 45, 176, "ABS"],
+    ]),
+    w(days[2], "Всё тело", [
+      ["Приседания с гантелями", 3, "10", 16, 90, 232, "LEGS"],
+      ["Жим гантелей лёжа", 3, "8–10", 14, 90, 207, "CHEST"],
+      ["Тяга гантелей к подбородку", 3, "12", 8, 60, 712, "SHOULDERS"],
+      ["Подъём гантели перед собой", 3, "12", 6, 60, 271, "SHOULDERS"],
+      ["Супермен", 3, "30 сек", 0, 45, 753, "BACK"],
+    ]),
+  ];
+  return {
+    title: "Похудение и тонус: 16 недель",
+    overview: "Программа рассчитана на постепенное снижение веса с сохранением мышц. Первая фаза — освоение техники, вторая — рост нагрузки, третья — закрепление. Три тренировки в неделю: верх тела, ноги и пресс, всё тело.",
+    generalTips: ["Спите не меньше 7 часов.", "Пейте воду в течение тренировки.", "Записывайте рабочие веса — так проще прогрессировать."],
+    phases: [
+      { name: "Освоение техники", weekStart: 1, weekEnd: 4, focus: "Учимся правильно выполнять базовые движения.", progression: "Каждую неделю +1 повтор; когда делаете верх диапазона во всех подходах — +1 кг.", effort: "6", workouts: workouts(0) },
+      { name: "Рост нагрузки", weekStart: 5, weekEnd: 10, focus: "Постепенно увеличиваем веса и объём.", progression: "+2,5 кг, когда все подходы даются легко. Неделя 8 — разгрузочная.", effort: "7–8", workouts: workouts(1) },
+      { name: "Закрепление", weekStart: 11, weekEnd: 16, focus: "Держим достигнутое и добавляем интенсивность.", progression: "Сокращаем отдых на 15 секунд каждые две недели.", effort: "8–9", workouts: workouts(2) },
+    ],
+    startEpochDay: mondayOf(today) - 21, trainingDays: days, createdAt: Date.now() - 21 * 86_400_000, profileUpdatedAt, dayOverrides: {},
+  };
+}
+
+/** Done workouts on the planned days of the last three weeks, one missed in the first week. */
+function demoLogs(plan: WorkoutPlan, today: number): WorkoutLogRow[] {
+  const logs: WorkoutLogRow[] = [];
+  let skipped = false;
+  for (let d = plan.startEpochDay!; d < today; d++) {
+    const ref = dayOf(plan, d).workouts[0];
+    if (!ref) continue;
+    if (!skipped) { skipped = true; continue; }
+    const start = dateOf(d).getTime() + 18 * 3_600_000;
+    const result = {
+      phaseIndex: ref.phaseIndex, workoutIndex: ref.workoutIndex, rating: 3, comment: "",
+      exercises: ref.workout.exercises.map((e) => ({ name: e.name, sets: Array.from({ length: e.sets }, () => ({ reps: e.reps, weightKg: formatWeight(e.weightKg), done: true })) })),
+    };
+    const sets = result.exercises.reduce((n, e) => n + e.sets.length, 0);
+    logs.push({
+      id: logs.length + 1, epochDay: d, startedAt: start, finishedAt: start + 52 * 60_000, title: ref.workout.title, phaseName: plan.phases[ref.phaseIndex].name,
+      week: weekOf(plan, d), kcal: ref.workout.kcal, setsDone: sets, setsTotal: sets, json: JSON.stringify(result),
+    });
+  }
+  return logs;
 }
 
 export async function loadDemo() {

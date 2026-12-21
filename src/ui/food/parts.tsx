@@ -5,15 +5,17 @@ import { fmtAmount } from "../../food/library";
 import { Icons } from "../icons";
 
 /** Sub-page: back button, large title, optional control on the right. */
-export function Page({ title, onBack, trailing, children }: { title: string; onBack: () => void; trailing?: ComponentChildren; children: ComponentChildren }) {
+export function Page({ title, onBack, trailing, children }: { title: string; onBack?: () => void; trailing?: ComponentChildren; children: ComponentChildren }) {
   useEffect(() => { window.scrollTo({ top: 0 }); }, [title]);
   return (
     <div class="screen food">
-      <div class="page-top">
-        <button class="round small" aria-label="Назад" onClick={onBack}><Icons.Back /></button>
-        <div class="grow" />
-        {trailing}
-      </div>
+      {(onBack || trailing) && (
+        <div class="page-top">
+          {onBack && <button class="round small" aria-label="Назад" onClick={onBack}><Icons.Back /></button>}
+          <div class="grow" />
+          {trailing}
+        </div>
+      )}
       <header class="screen-head"><h1>{title}</h1></header>
       {children}
     </div>
