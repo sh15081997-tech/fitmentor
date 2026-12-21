@@ -2,7 +2,7 @@
 import { makeBackup } from "./backup";
 import { dateOf, epochDay } from "./dates";
 import { DEFAULT_PROFILE, type PlanExercise, type PlanWorkout, type Profile, type WorkoutLogRow, type WorkoutPlan } from "./model";
-import { importBackup, snoozeBackup } from "./store";
+import { getState, importBackup, snoozeBackup, unlockAchievements } from "./store";
 import { dayOf, formatWeight, mondayOf, weekOf, weekday } from "./workouts/schedule";
 
 /** [withWorkouts] = false gives the file the Android test WebBackupTest expects (no plan, no workouts). */
@@ -32,10 +32,33 @@ export function demoBackup(now = new Date(), prefs: Record<string, string> = {},
   const plan = demoPlan(today, profile.updatedAt);
   const workoutLogs = withWorkouts ? demoLogs(plan, today) : [];
   const plans = withWorkouts ? [{ id: 1, json: JSON.stringify(plan) }] : [];
+  // A month of history for «Прогресс» (not in the Android test file).
+  const healthDays: { epochDay: number; steps: number | null; distanceKm: null; activeKcal: null; sleepMinutes: null; restingHr: null; hrAvg: null; updatedAt: number }[] = [];
+  if (withWorkouts) {
+    const wave = (d: number, k: number) => (Math.sin(d * k) + 1) / 2;
+    for (let d = today - 27; d < today; d++) {
+      if ((d * 7) % 11 === 0) continue; // a few days without the diary
+      const day = 1850 + Math.round(wave(d, 1.7) * 450);
+      const parts: [string, number, string, number][] = [["Омлет с овощами", 0.27, "BREAKFAST", 8], ["Курица с гречкой", 0.4, "LUNCH", 13], ["Творог с ягодами", 0.13, "SNACK", 16], ["Рыба с салатом", 0.2, "DINNER", 19]];
+      for (const [name, k, meal, hour] of parts) {
+        const kcal = Math.round(day * k);
+        food.push({
+          id: food.length + 1, epochDay: d, createdAt: dateOf(d).getTime() + hour * 3_600_000, meal, name, grams: 250, kcal,
+          protein: Math.round((kcal * 0.3) / 4), fat: Math.round((kcal * 0.28) / 9), carbs: Math.round((kcal * 0.42) / 4), source: "AI",
+          kcal100: null, p100: null, f100: null, c100: null, unit: null, unitGrams: null, amount: null, foodRef: null,
+        });
+      }
+      const glasses = 7 + Math.round(wave(d, 2.3) * 6);
+      for (let g = 0; g < glasses; g++) water.push({ id: water.length + 1, epochDay: d, createdAt: dateOf(d).getTime() + (9 + g) * 3_600_000, ml: 250 });
+    }
+    for (let d = today - 20; d <= today; d++) {
+      healthDays.push({ epochDay: d, steps: d === today ? 4870 : 5200 + Math.round(wave(d, 1.3) * 7600), distanceKm: null, activeKcal: null, sleepMinutes: null, restingHr: null, hrAvg: null, updatedAt: t });
+    }
+  }
   return makeBackup(
     {
       profiles: [{ id: 1, json: JSON.stringify(profile), analysisJson: JSON.stringify(analysis) }],
-      plans, workoutLogs, food, myFoods: [], water, weights, reviews: [], healthDays: [], achievements: [], advisorFavorites: [],
+      plans, workoutLogs, food, myFoods: [], water, weights, reviews: [], healthDays, achievements: [], advisorFavorites: [],
     },
     prefs,
     t,
@@ -122,6 +145,10 @@ export async function loadDemo() {
   const theme = params0.has("dark") ? "DARK" : "LIGHT";
   await importBackup(demoBackup(new Date(), { appearance: JSON.stringify({ theme, accent: "GREEN", textSize: "NORMAL", simpleGraphics: false }) }));
   const params = new URLSearchParams(location.search);
+  // Earned achievements count as already shown, unless ?demo&achv asks for the «Новое достижение!» window.
+  const { achievementStats, unlockedIds } = await import("./calc/progress");
+  const { progressInput } = await import("./ui/progress/input");
+  await unlockAchievements(unlockedIds(achievementStats(progressInput(getState()))), !params.has("achv"));
   // ?demo&nudge shows the weekly backup reminder.
   if (params.has("nudge")) {
     const { setKv } = await import("./db");

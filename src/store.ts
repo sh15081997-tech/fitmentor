@@ -5,7 +5,7 @@ import { epochDay } from "./dates";
 import * as db from "./db";
 import type { TableName, Tables } from "./db";
 import {
-  DEFAULT_PROFILE, GLASS_ML, type FoodRow, type MyFoodRow, type Profile, type ProfileAnalysis, type WorkoutLogRow, type WorkoutPlan,
+  DEFAULT_PROFILE, GLASS_ML, type AchievementRow, type FoodRow, type HealthDayRow, type MyFoodRow, type Profile, type ProfileAnalysis, type WorkoutLogRow, type WorkoutPlan,
 } from "./model";
 
 export type Data = { [T in TableName]: Tables[T][] };
@@ -269,6 +269,49 @@ async function syncProfileWeight() {
   if (!p || !state.data.weights.length) return;
   const kg = currentWeight(state, p);
   if (kg !== p.weightKg) await saveProfileQuiet({ ...p, weightKg: kg });
+}
+
+// ---------------------------------------------------------------- steps (healthDays) and achievements
+
+/**
+ * Steps per day typed in or copied from the iPhone «Команды» app. Band data from an Android copy in the same
+ * row (sleep, pulse…) stays; null clears the steps, and a row left with nothing is removed.
+ */
+export async function setSteps(entries: { day: number; steps: number | null }[]) {
+  if (!entries.length) return;
+  const now = Date.now();
+  const byDay = new Map(state.data.healthDays.map((h) => [h.epochDay, h]));
+  const put: HealthDayRow[] = [];
+  const del: number[] = [];
+  for (const { day, steps } of entries) {
+    const old = byDay.get(day);
+    const row: HealthDayRow = old
+      ? { ...old, steps, updatedAt: now }
+      : { epochDay: day, steps, distanceKm: null, activeKcal: null, sleepMinutes: null, restingHr: null, hrAvg: null, updatedAt: now };
+    const empty = row.steps == null && row.distanceKm == null && row.activeKcal == null && row.sleepMinutes == null && row.restingHr == null && row.hrAvg == null;
+    if (empty) { if (old) del.push(day); byDay.delete(day); } else { put.push(row); byDay.set(day, row); }
+  }
+  if (put.length) await db.putMany("healthDays", put);
+  for (const d of del) await db.remove("healthDays", d);
+  set({ data: { ...state.data, healthDays: [...byDay.values()] } });
+}
+
+/** Saves newly earned achievements (already earned ones keep their date). */
+export async function unlockAchievements(ids: string[], seen = false) {
+  const have = new Set(state.data.achievements.map((x) => x.id));
+  const now = Date.now();
+  const fresh: AchievementRow[] = ids.filter((id) => !have.has(id)).map((id) => ({ id, unlockedAt: now, seen }));
+  if (!fresh.length) return;
+  await db.putMany("achievements", fresh);
+  set({ data: { ...state.data, achievements: [...state.data.achievements, ...fresh] } });
+}
+
+export async function markAchievementsSeen(ids: string[]) {
+  const rows = state.data.achievements.filter((x) => ids.includes(x.id) && !x.seen).map((x) => ({ ...x, seen: true }));
+  if (!rows.length) return;
+  await db.putMany("achievements", rows);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  set({ data: { ...state.data, achievements: state.data.achievements.map((x) => byId.get(x.id) ?? x) } });
 }
 
 /** Android-compatible setting (goes into the backup). undefined removes it. */

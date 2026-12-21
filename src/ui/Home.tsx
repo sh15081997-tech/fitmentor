@@ -13,6 +13,7 @@ import { DeficitGauge } from "./Gauge";
 import { Icons } from "./icons";
 import { Window } from "./kit";
 import { changeLine } from "../calc/weight";
+import { StepsCard } from "./steps/Steps";
 import { RecordWeightDialog, WeightDialog } from "./weight/Weight";
 import { TodayWorkoutCard, todayWorkout } from "./workouts/WorkoutsTab";
 
@@ -93,6 +94,8 @@ function Today({ s, today, now, onOpenWorkouts }: { s: State; today: number; now
         <WeightCard s={s} />
       </div>
 
+      <StepsCard s={s} />
+
       {info && (
         <Window title={b.gain ? "Профицит" : "Дефицит"} onClose={() => setInfo(false)}>
           <p>
@@ -102,7 +105,7 @@ function Today({ s, today, now, onOpenWorkouts }: { s: State; today: number; now
           </p>
           <p>
             Потрачено считается так: обмен веществ в покое с полуночи до этого часа, плюс движение и тренировки. На айфоне браслет не
-            подключается, поэтому движение берётся из анкеты.
+            подключается: движение считается по шагам, если вы их записали (карточка «Шаги сегодня»), а обычный расход — по анкете.
           </p>
         </Window>
       )}

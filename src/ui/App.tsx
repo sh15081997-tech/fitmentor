@@ -6,6 +6,9 @@ import { Icons } from "./icons";
 import { ToastHost } from "./kit";
 import { Onboarding } from "./Onboarding";
 import { ProfileScreen } from "./Profile";
+import { NewAchievementsDialog, useAchievementUnlocker } from "./progress/Achievements";
+import { ProgressTab } from "./progress/ProgressTab";
+import { useWvm } from "./workouts/vm";
 import { WorkoutsTab } from "./workouts/WorkoutsTab";
 
 type Tab = "home" | "workouts" | "food" | "progress" | "profile";
@@ -36,6 +39,8 @@ function useSystemDark() {
 
 export function App() {
   const s = useAppState();
+  const wvm = useWvm();
+  useAchievementUnlocker(s);
   const [tab, setTab] = useState<Tab>(() => (location.hash.slice(1) as Tab) || "home");
   const look = appearanceOf(s);
   const systemDark = useSystemDark();
@@ -89,7 +94,8 @@ export function App() {
       {tab === "profile" && <ProfileScreen onEditProfile={() => setWizard(hasData(s) ? "edit" : "first")} />}
       {tab === "food" && (hasData(s) ? <FoodTab /> : <NeedProfile title="Питание" onStart={() => setWizard("first")} />)}
       {tab === "workouts" && (hasData(s) ? <WorkoutsTab /> : <NeedProfile title="Тренировки" onStart={() => setWizard("first")} />)}
-      {tab === "progress" && <Soon tab={tab} />}
+      {tab === "progress" && (hasData(s) ? <ProgressTab /> : <NeedProfile title="Прогресс" onStart={() => setWizard("first")} />)}
+      <NewAchievementsDialog s={s} paused={tab === "workouts" && (wvm.route.name === "session" || wvm.route.name === "celebrate")} />
       <nav class="tabbar" aria-label="Разделы">
         {TABS.map(({ id, label, Icon }) => (
           <button class={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
@@ -116,15 +122,3 @@ function NeedProfile({ title, onStart }: { title: string; onStart: () => void })
   );
 }
 
-function Soon({ tab }: { tab: Tab }) {
-  const title = TABS.find((t) => t.id === tab)!.label;
-  return (
-    <div class="screen">
-      <header class="screen-head"><h1>{title}</h1></header>
-      <div class="card">
-        <h2>Скоро</h2>
-        <p>Этот раздел переносится из Android-версии по частям. Записи из резервной копии уже сохранены и появятся здесь.</p>
-      </div>
-    </div>
-  );
-}
