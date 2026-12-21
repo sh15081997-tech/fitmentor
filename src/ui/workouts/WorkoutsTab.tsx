@@ -15,6 +15,8 @@ import {
   weekday, workoutStreak, type ScheduledDay, type WorkoutStreak,
 } from "../../workouts/schedule";
 import { ErrorCard, Page, Spinner } from "../food/parts";
+import { AI_QUICKS } from "../../ai/advisor";
+import { AskAiChips } from "../advisor/Advisor";
 import { Icons } from "../icons";
 import { Window } from "../kit";
 import { weeksText } from "../Norms";
@@ -217,6 +219,7 @@ function OverviewScreen({ plan }: { plan: WorkoutPlan }) {
         <button class="atile" onClick={() => vm.go({ name: "history" })}><Icons.History style={{ color: "var(--fat)" }} /><span>История</span></button>
         <button class="atile" onClick={() => vm.go({ name: "setup" })}><Icons.Refresh style={{ color: "var(--text2)" }} /><span>Новый план</span></button>
       </div>
+      <AskAiChips quicks={AI_QUICKS.WORKOUTS} />
 
       {streakOpen && <WorkoutStreakWindow s={streak} onClose={() => setStreakOpen(false)} />}
     </div>

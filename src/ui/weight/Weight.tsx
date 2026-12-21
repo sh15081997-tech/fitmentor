@@ -14,6 +14,8 @@ import type { Profile, ProfileAnalysis } from "../../model";
 import {
   addWeight, analysisOf, deleteWeight, getState, profileOf, saveAnalysisQuiet, setPref, useAppState,
 } from "../../store";
+import { AI_QUICKS } from "../../ai/advisor";
+import { AskAiChips } from "../advisor/Advisor";
 import { Icons } from "../icons";
 import { Window, toast } from "../kit";
 
@@ -157,6 +159,7 @@ export function WeightDialog({ onClose }: { onClose: () => void }) {
       )}
 
       <button class="btn wide" onClick={() => setRecord(true)}><Icons.Plus /> Записать вес</button>
+      <AskAiChips quicks={AI_QUICKS.WEIGHT} onAsk={onClose} />
 
       {sorted.length > 0 && (
         <>

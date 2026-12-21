@@ -5,7 +5,7 @@ import { epochDay } from "./dates";
 import * as db from "./db";
 import type { TableName, Tables } from "./db";
 import {
-  DEFAULT_PROFILE, GLASS_ML, type AchievementRow, type FoodRow, type HealthDayRow, type MyFoodRow, type Profile, type ProfileAnalysis, type WorkoutLogRow, type WorkoutPlan,
+  DEFAULT_PROFILE, GLASS_ML, type AchievementRow, type AdvisorFavoriteRow, type FoodRow, type HealthDayRow, type MyFoodRow, type Profile, type ProfileAnalysis, type WorkoutLogRow, type WorkoutPlan,
 } from "./model";
 
 export type Data = { [T in TableName]: Tables[T][] };
@@ -312,6 +312,19 @@ export async function markAchievementsSeen(ids: string[]) {
   await db.putMany("achievements", rows);
   const byId = new Map(rows.map((r) => [r.id, r]));
   set({ data: { ...state.data, achievements: state.data.achievements.map((x) => byId.get(x.id) ?? x) } });
+}
+
+/** A starred answer of «Разбор с ИИ»; returns its id. */
+export async function addAdvisorFavorite(question: string, text: string): Promise<number> {
+  const row: AdvisorFavoriteRow = { id: db.nextId(state.data.advisorFavorites), createdAt: Date.now(), question, text, quoteIds: "" };
+  await db.put("advisorFavorites", row);
+  set({ data: { ...state.data, advisorFavorites: [...state.data.advisorFavorites, row] } });
+  return row.id;
+}
+
+export async function deleteAdvisorFavorite(id: number) {
+  await db.remove("advisorFavorites", id);
+  set({ data: { ...state.data, advisorFavorites: state.data.advisorFavorites.filter((f) => f.id !== id) } });
 }
 
 /** Android-compatible setting (goes into the backup). undefined removes it. */

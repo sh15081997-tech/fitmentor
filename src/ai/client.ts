@@ -16,17 +16,18 @@ const noKey = (p: AiProvider) => new AiError(p === "CLAUDE" ? "Ключ API не
 /**
  * One request; with [schema] the answer is a JSON document; [images] = JPEG photos (base64) sent with the text.
  * [onProgress] gets the number of characters received so far (Claude streams; the others answer at once).
+ * [onText] gets the whole text received so far: with it every service streams the answer as it is written.
  */
 export async function ask(
   s: AiSettings, task: AiTask, system: string, user: string, schema?: object, maxTokens = 16_000, images: string[] = [],
-  onProgress?: (chars: number) => void,
+  onProgress?: (chars: number) => void, onText?: (soFar: string) => void,
 ): Promise<AiReply> {
   const key = await getKey(s.provider);
   if (!key) throw noKey(s.provider);
   switch (s.provider) {
-    case "CLAUDE": return askClaude(key, s.prefs, task, system, user, schema, maxTokens, images, onProgress);
-    case "GEMINI": return askGemini(key, s.prefs, task, system, user, schema, maxTokens, images);
-    default: return askCompat(s.provider, key, s.prefs, task, system, user, schema, maxTokens, images);
+    case "CLAUDE": return askClaude(key, s.prefs, task, system, user, schema, maxTokens, images, onProgress, onText);
+    case "GEMINI": return askGemini(key, s.prefs, task, system, user, schema, maxTokens, images, onText);
+    default: return askCompat(s.provider, key, s.prefs, task, system, user, schema, maxTokens, images, onText);
   }
 }
 
@@ -78,7 +79,7 @@ function claudeError(e: unknown): string {
 
 async function askClaude(
   key: string, prefs: Record<string, string>, task: AiTask, system: string, user: string, schema: object | undefined, maxTokens: number, images: string[],
-  onProgress?: (chars: number) => void,
+  onProgress?: (chars: number) => void, onText?: (soFar: string) => void,
 ): Promise<AiReply> {
   const model = CLAUDE_MODELS[(prefs[`model_${task}`] as keyof typeof CLAUDE_MODELS) ?? ""] ?? CLAUDE_MODELS[TASKS[task].model];
   const lvl = parseLevel(prefs[`level_CLAUDE_${task}`]);
@@ -106,9 +107,9 @@ async function askClaude(
         // If the model declines, the server retries on a suitable fallback model.
         ...(withFallback && model.supportsFallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
       });
-    if (onProgress) {
-      let chars = 0;
-      stream.on("text", (delta: string) => { chars += delta.length; onProgress(chars); });
+    if (onProgress || onText) {
+      let soFar = "";
+      stream.on("text", (delta: string) => { soFar += delta; onProgress?.(soFar.length); onText?.(soFar); });
     }
     return stream.finalMessage();
   };
@@ -142,6 +143,51 @@ async function http(url: string, init: RequestInit, offline: string): Promise<{ 
     throw new AiError(offline);
   }
   return { code: r.status, body: await r.text() };
+}
+
+/**
+ * Splits server-sent events: feeds every complete `data:` line (parsed JSON) to [onData] and returns the
+ * unfinished rest of the buffer. «[DONE]» and lines that are not JSON are skipped.
+ */
+export function feedSse(buf: string, onData: (o: any) => void): string {
+  let i: number;
+  while ((i = buf.indexOf("\n")) >= 0) {
+    const line = buf.slice(0, i).replace(/\r$/, "");
+    buf = buf.slice(i + 1);
+    if (!line.startsWith("data:")) continue;
+    const d = line.slice(5).trim();
+    if (!d || d === "[DONE]") continue;
+    let o: unknown;
+    try { o = JSON.parse(d); } catch { continue; }
+    onData(o);
+  }
+  return buf;
+}
+
+/** Like [http], but a successful answer is read as a stream of events (body is then empty). */
+async function httpSse(url: string, init: RequestInit, offline: string, onData: (o: any) => void): Promise<{ code: number; body: string }> {
+  let r: Response;
+  try {
+    r = await fetch(url, init);
+  } catch {
+    throw new AiError(offline);
+  }
+  if (r.status < 200 || r.status > 299 || !r.body) return { code: r.status, body: await r.text() };
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf = feedSse(buf + dec.decode(value, { stream: true }), onData);
+    }
+    feedSse(buf + "\n", onData);
+  } catch (e) {
+    if (e instanceof AiError) throw e;
+    throw new AiError(offline);
+  }
+  return { code: r.status, body: "" };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -240,7 +286,10 @@ function geminiError(code: number, body: string, model: string | null): AiError 
 
 const GEMINI_REFUSALS = ["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY", "IMAGE_PROHIBITED_CONTENT"];
 
-async function askGemini(key: string, prefs: Record<string, string>, task: AiTask, system: string, user: string, schema: object | undefined, maxTokens: number, images: string[]): Promise<AiReply> {
+async function askGemini(
+  key: string, prefs: Record<string, string>, task: AiTask, system: string, user: string, schema: object | undefined, maxTokens: number, images: string[],
+  onText?: (soFar: string) => void,
+): Promise<AiReply> {
   let model = prefs[`gmodel_${task}`];
   if (!model) {
     const list = geminiCache ?? (await geminiModels(key).catch(() => []));
@@ -259,11 +308,23 @@ async function askGemini(key: string, prefs: Record<string, string>, task: AiTas
       ...(level ? { thinkingConfig: { thinkingLevel: level } } : {}),
     },
   });
+  // Streamed answer, collected chunk by chunk (thought parts are skipped).
+  let acc = { text: "", finish: undefined as string | undefined, block: undefined as string | undefined };
+  const onChunk = (o: any) => {
+    if (o.error) throw geminiError(Number(o.error.code) || 500, JSON.stringify(o), model);
+    if (o.promptFeedback?.blockReason) acc.block = o.promptFeedback.blockReason;
+    const cand = o.candidates?.[0];
+    const piece = (cand?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? "").join("");
+    if (cand?.finishReason) acc.finish = cand.finishReason;
+    if (piece) { acc.text += piece; onText!(acc.text); }
+  };
   const send = async (withSchema: boolean) => {
     for (let attempt = 0; ; attempt++) {
-      const r = await http(`${GEMINI}/models/${model}:generateContent`, {
-        method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: body(withSchema),
-      }, GOOGLE_OFFLINE);
+      acc = { text: "", finish: undefined, block: undefined };
+      const init = { method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: body(withSchema) };
+      const r = onText
+        ? await httpSse(`${GEMINI}/models/${model}:streamGenerateContent?alt=sse`, init, GOOGLE_OFFLINE, onChunk)
+        : await http(`${GEMINI}/models/${model}:generateContent`, init, GOOGLE_OFFLINE);
       if ((r.code === 500 || r.code === 503) && attempt < 1) { await sleep(2000); continue; }
       return r;
     }
@@ -276,14 +337,19 @@ async function askGemini(key: string, prefs: Record<string, string>, task: AiTas
   }
   if (r.code < 200 || r.code > 299) throw geminiError(r.code, r.body, model);
 
-  const o = JSON.parse(r.body);
-  const block = o.promptFeedback?.blockReason;
-  const cand = o.candidates?.[0];
-  const finish = cand?.finishReason;
-  const text = (cand?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? "").join("");
+  let block: string | undefined, finish: string | undefined, text: string;
+  if (onText) {
+    ({ block, finish, text } = acc);
+  } else {
+    const o = JSON.parse(r.body);
+    block = o.promptFeedback?.blockReason;
+    const cand = o.candidates?.[0];
+    finish = cand?.finishReason;
+    text = (cand?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? "").join("");
+  }
   if (block) throw new AiError(`Gemini отказался отвечать на этот запрос (${block}). Попробуйте переформулировать.`);
   if (finish === "MAX_TOKENS") throw new AiError("Ответ Gemini оказался слишком длинным и оборвался. Попробуйте ещё раз или выберите модель посильнее.");
-  if (GEMINI_REFUSALS.includes(finish)) throw new AiError(`Gemini отказался отвечать (${finish}). Попробуйте переформулировать.`);
+  if (finish && GEMINI_REFUSALS.includes(finish)) throw new AiError(`Gemini отказался отвечать (${finish}). Попробуйте переформулировать.`);
   if (!text.trim()) throw new AiError("Gemini вернул пустой ответ. Попробуйте ещё раз.");
   return { text, model };
 }
@@ -382,7 +448,10 @@ function autoLevel(p: AiProvider, task: AiTask): AiLevel | null {
   return null;
 }
 
-async function askCompat(p: AiProvider, key: string, prefs: Record<string, string>, task: AiTask, system: string, user: string, schema: object | undefined, maxTokens: number, images: string[]): Promise<AiReply> {
+async function askCompat(
+  p: AiProvider, key: string, prefs: Record<string, string>, task: AiTask, system: string, user: string, schema: object | undefined, maxTokens: number, images: string[],
+  onText?: (soFar: string) => void,
+): Promise<AiReply> {
   const name = TITLE[p];
   const base = BASE[p as "OPENAI" | "DEEPSEEK"];
   const offline = `Нет соединения с интернетом или сервер ${name} не отвечает.`;
@@ -413,18 +482,29 @@ async function askCompat(p: AiProvider, key: string, prefs: Record<string, strin
       ...(level ? { reasoning_effort: LEVEL_API[level] } : {}),
       ...(mode === "SCHEMA" ? { response_format: { type: "json_schema", json_schema: { name: "answer", strict: false, schema } } } : {}),
       ...(mode === "OBJECT" ? { response_format: { type: "json_object" } } : {}),
+      ...(onText ? { stream: true } : {}),
     });
+  };
+  // Streamed answer: text pieces arrive in choices[0].delta.
+  let acc = { text: "", finish: undefined as string | undefined, refusal: undefined as string | undefined };
+  const onChunk = (o: any) => {
+    if (o.error) throw compatError(p, Number(o.error.code) || 500, JSON.stringify(o), model);
+    const ch = o.choices?.[0];
+    if (ch?.finish_reason) acc.finish = ch.finish_reason;
+    if (ch?.delta?.refusal) acc.refusal = (acc.refusal ?? "") + ch.delta.refusal;
+    if (ch?.delta?.content) { acc.text += ch.delta.content; onText!(acc.text); }
   };
   const send = async () => {
     for (let attempt = 0; ; attempt++) {
-      const r = await http(`${base}/chat/completions`, {
-        method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: body(),
-      }, offline);
+      acc = { text: "", finish: undefined, refusal: undefined };
+      const init = { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: body() };
+      const r = onText ? await httpSse(`${base}/chat/completions`, init, offline, onChunk) : await http(`${base}/chat/completions`, init, offline);
       if ([500, 502, 503].includes(r.code) && attempt < 1) { await sleep(2000); continue; }
       return r;
     }
   };
   const parse = (b: string) => {
+    if (onText) return { ...acc };
     const o = JSON.parse(b);
     const ch = o.choices?.[0];
     return { text: String(ch?.message?.content ?? ""), finish: ch?.finish_reason as string | undefined, refusal: ch?.message?.refusal as string | undefined };

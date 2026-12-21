@@ -10,6 +10,8 @@ import { baseAnalysis, glasses } from "../../calc/nutrition";
 import { spent } from "../../calc/balance";
 import { balanceOf } from "../dayBalance";
 import { DeficitGauge } from "../Gauge";
+import { AI_QUICKS } from "../../ai/advisor";
+import { AskAiChips } from "../advisor/Advisor";
 import { Icons } from "../icons";
 import { Window } from "../kit";
 import { FoodLine, MacroStat } from "./parts";
@@ -107,6 +109,7 @@ export function Diary({ vm }: { vm: FoodVm }) {
           <Icons.ChevronRight class="chev" />
         </button>
       </div>
+      <AskAiChips quicks={AI_QUICKS.FOOD} />
 
       {info && b && (
         <Window title={b.gain ? "Профицит" : "Дефицит"} onClose={() => setInfo(false)}>

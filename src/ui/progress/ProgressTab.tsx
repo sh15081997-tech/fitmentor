@@ -10,6 +10,8 @@ import { int, plural } from "../../format";
 import type { PlanExercise } from "../../model";
 import { analysisOf, planOf, profileOf, useAppState, type State } from "../../store";
 import { guessMuscle, muscleOf, muscleShort, useCatalog, type Catalog } from "../../workouts/catalog";
+import { AdvisorCard } from "../advisor/Advisor";
+import { avm } from "../advisor/vm";
 import { Icons } from "../icons";
 import { Window } from "../kit";
 import { FactWindow, FactsRow, type FactPage } from "../learn";
@@ -35,7 +37,8 @@ const weeks = (n: number) => plural(n, "неделя", "недели", "неде
 
 export function ProgressTab() {
   const s = useAppState();
-  const [period, setPeriod] = useState<Period>("MONTH");
+  const [period, setPeriodState] = useState<Period>(avm.period);
+  const setPeriod = (p: Period) => { avm.period = p; setPeriodState(p); };
   const today = epochDay();
   const inp = useMemo(() => progressInput(s, today), [s.data, today]);
   const u = useMemo(() => buildProgress(inp, period), [inp, period]);
@@ -45,6 +48,7 @@ export function ProgressTab() {
   return (
     <div class="screen progress">
       <header class="screen-head"><h1>Прогресс</h1></header>
+      <AdvisorCard />
       <div class="seg-tabs" role="tablist">
         {PERIODS.map((x) => <button role="tab" aria-selected={period === x.id} class={period === x.id ? "on" : ""} onClick={() => setPeriod(x.id)}>{x.label}</button>)}
       </div>

@@ -1,0 +1,71 @@
+/* «Разбор с ИИ»: the card in «Прогресс», the chat and the favorites. */
+
+.in-advisor .tabbar { display: none; }
+
+.pbadge.accent { color: var(--accent); background: var(--accent-soft); }
+
+.adv-card { padding: 0; }
+.adv-head {
+  width: 100%; border: 0; background: transparent; color: var(--text); font: inherit; cursor: pointer; text-align: left;
+  display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-radius: inherit; -webkit-tap-highlight-color: transparent;
+}
+.adv-head b { display: block; font-size: 1.1rem; font-weight: 650; }
+.adv-head .small { display: block; margin-top: 2px; }
+.adv-chevron { width: 22px; height: 22px; color: var(--text2); flex: none; transition: transform 0.2s ease; }
+.adv-chevron.up { transform: rotate(180deg); }
+.adv-body { padding: 0 20px 20px; }
+.adv-body > p { margin: 0 0 12px; }
+.adv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.adv-card .chip, .adv-quick .chip { background: var(--fill); }
+.adv-chips .chip { text-align: left; line-height: 1.25; padding-top: 8px; padding-bottom: 8px; }
+.adv-chips .chip:disabled { opacity: 0.5; cursor: default; }
+
+.adv-quick { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.adv-quick > span { display: flex; align-items: center; gap: 6px; }
+.adv-quick > span svg { width: 16px; height: 16px; color: var(--accent); }
+
+/* chat */
+.adv-chat { padding-bottom: 0; min-height: 100dvh; display: flex; flex-direction: column; }
+.adv-chat .page-top h1 { margin: 0; font-size: 1.45rem; font-weight: 700; }
+.adv-chat > p.muted { margin: 4px 4px 0; }
+.adv-msgs { display: flex; flex-direction: column; gap: 10px; flex: 1; padding: 8px 0 12px; }
+.adv-me {
+  align-self: flex-end; max-width: min(85%, 460px); padding: 10px 14px; border-radius: 20px 20px 6px 20px;
+  background: var(--accent); color: var(--on-accent); line-height: 1.45; white-space: pre-line;
+}
+.adv-ai {
+  align-self: stretch; padding: 14px 16px; border-radius: 20px 20px 20px 6px; background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--rim), inset 0 1px 0 var(--rim-top);
+}
+.adv-ai p, .adv-text { margin: 0; white-space: pre-line; line-height: 1.5; font-size: 1.02rem; }
+.adv-text { margin-top: 10px; color: var(--text); }
+.caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: text-bottom; background: var(--accent); animation: caret 1s steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+.adv-star {
+  margin-top: 10px; border: 0; background: transparent; color: var(--text2); font: inherit; font-weight: 600; font-size: 0.92rem;
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; cursor: pointer; min-height: 36px;
+}
+.adv-star svg { width: 20px; height: 20px; }
+.adv-star.on { color: var(--fat); }
+.adv-star.on svg { fill: currentColor; }
+.adv-thinking { align-self: flex-start; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 16px; background: var(--card); color: var(--text2); }
+.adv-thinking .spinner { color: var(--accent); }
+.adv-error { padding: 14px; border-radius: 18px; background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.adv-error p { margin: 0 0 10px; color: var(--danger); }
+
+.adv-input {
+  position: sticky; bottom: 0; display: flex; align-items: flex-end; gap: 8px;
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--bg) 30%);
+}
+.adv-input textarea {
+  flex: 1; min-height: 52px; max-height: 140px; resize: none; box-sizing: border-box; border: 0; border-radius: 24px;
+  padding: 14px 18px; font: inherit; font-size: 1rem; color: var(--text); background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--rim); field-sizing: content;
+}
+.adv-input textarea:focus { outline: 2px solid var(--accent); }
+.adv-input .round { width: 52px; height: 52px; flex: none; }
+.adv-input .round:disabled { color: var(--text3); cursor: default; }
+
+.round.small.danger { color: var(--danger); }

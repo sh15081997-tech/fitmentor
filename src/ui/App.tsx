@@ -1,5 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { appearanceOf, hasData, useAppState } from "../store";
+import { AdvisorScreens } from "./advisor/Advisor";
+import { useAvm } from "./advisor/vm";
 import { FoodTab } from "./food/FoodTab";
 import { Home } from "./Home";
 import { Icons } from "./icons";
@@ -40,6 +42,7 @@ function useSystemDark() {
 export function App() {
   const s = useAppState();
   const wvm = useWvm();
+  const avm = useAvm();
   useAchievementUnlocker(s);
   const [tab, setTab] = useState<Tab>(() => (location.hash.slice(1) as Tab) || "home");
   const look = appearanceOf(s);
@@ -90,11 +93,14 @@ export function App() {
 
   return (
     <>
-      {tab === "home" && <Home onOpenProfile={() => go("profile")} onStart={() => setWizard("first")} onOpenWorkouts={() => go("workouts")} />}
-      {tab === "profile" && <ProfileScreen onEditProfile={() => setWizard(hasData(s) ? "edit" : "first")} />}
-      {tab === "food" && (hasData(s) ? <FoodTab /> : <NeedProfile title="Питание" onStart={() => setWizard("first")} />)}
-      {tab === "workouts" && (hasData(s) ? <WorkoutsTab /> : <NeedProfile title="Тренировки" onStart={() => setWizard("first")} />)}
-      {tab === "progress" && (hasData(s) ? <ProgressTab /> : <NeedProfile title="Прогресс" onStart={() => setWizard("first")} />)}
+      {avm.route && <AdvisorScreens />}
+      <div style={avm.route ? { display: "none" } : undefined}>
+        {tab === "home" && <Home onOpenProfile={() => go("profile")} onStart={() => setWizard("first")} onOpenWorkouts={() => go("workouts")} />}
+        {tab === "profile" && <ProfileScreen onEditProfile={() => setWizard(hasData(s) ? "edit" : "first")} />}
+        {tab === "food" && (hasData(s) ? <FoodTab /> : <NeedProfile title="Питание" onStart={() => setWizard("first")} />)}
+        {tab === "workouts" && (hasData(s) ? <WorkoutsTab /> : <NeedProfile title="Тренировки" onStart={() => setWizard("first")} />)}
+        {tab === "progress" && (hasData(s) ? <ProgressTab /> : <NeedProfile title="Прогресс" onStart={() => setWizard("first")} />)}
+      </div>
       <NewAchievementsDialog s={s} paused={tab === "workouts" && (wvm.route.name === "session" || wvm.route.name === "celebrate")} />
       <nav class="tabbar" aria-label="Разделы">
         {TABS.map(({ id, label, Icon }) => (
