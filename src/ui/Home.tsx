@@ -6,7 +6,7 @@ import { baseAnalysis } from "../calc/nutrition";
 import { dateOf, epochDay, longDate, shortDate } from "../dates";
 import { dec, int, liters, plural } from "../format";
 import {
-  addGlass, analysisOf, backupDue, currentWeight, eatenFor, profileOf, removeLastGlass, useAppState, waterFor, type State,
+  addGlass, analysisOf, backupDue, currentWeight, eatenFor, planOf, profileOf, removeLastGlass, useAppState, waterFor, type State,
 } from "../store";
 import { BackupNudge } from "./Backup";
 import { DeficitGauge } from "./Gauge";
@@ -16,6 +16,8 @@ import { changeLine } from "../calc/weight";
 import { StepsCard } from "./steps/Steps";
 import { RecordWeightDialog, WeightDialog } from "./weight/Weight";
 import { TodayWorkoutCard, todayWorkout } from "./workouts/WorkoutsTab";
+import { wvm } from "./workouts/vm";
+import { reviewDue } from "../ai/correction";
 
 export function Home({ onOpenProfile, onStart, onOpenWorkouts }: { onOpenProfile: () => void; onStart: () => void; onOpenWorkouts: () => void }) {
   const s = useAppState();
@@ -44,6 +46,27 @@ function Welcome({ onOpenProfile, onStart }: { onOpenProfile: () => void; onStar
         <button class="btn secondary" onClick={onOpenProfile}><Icons.Open /> Открыть копию</button>
       </div>
     </div>
+  );
+}
+
+const WEEKLY_HIDDEN = "weeklyNudgeHiddenUntil";
+
+/** «Пора подвести итоги недели»: 7 days after the last review (or the plan start). «Позже» hides it for 2 days. */
+function WeeklyNudge({ s, today, onOpen }: { s: State; today: number; onOpen: () => void }) {
+  const [hiddenUntil, setHiddenUntil] = useState(() => Number(localStorage.getItem(WEEKLY_HIDDEN) ?? 0));
+  const last = s.data.reviews.reduce<number | null>((m, r) => (m == null || r.createdAt > m ? r.createdAt : m), null);
+  if (today < hiddenUntil || wvm.corr.kind !== "idle" || !reviewDue(planOf(s), last, today)) return null;
+  const later = () => { localStorage.setItem(WEEKLY_HIDDEN, String(today + 2)); setHiddenUntil(today + 2); };
+  return (
+    <section class="card">
+      <div class="label" style={{ color: "var(--protein)" }}><Icons.Sparkle /> <span class="muted">Раз в неделю</span></div>
+      <h2 style={{ marginTop: 10 }}>Пора подвести итоги недели</h2>
+      <p>Взвесьтесь и нажмите «Скорректировать план» — ИИ учтёт вашу неделю и подстроит план и нормы.</p>
+      <div class="actions">
+        <button class="btn" onClick={() => { wvm.go({ name: "weekly" }); onOpen(); }}><Icons.Sparkle /> Подвести итоги</button>
+        <button class="btn text" onClick={later}>Позже</button>
+      </div>
+    </section>
   );
 }
 
@@ -88,6 +111,7 @@ function Today({ s, today, now, onOpenWorkouts }: { s: State; today: number; now
       {tw && <TodayWorkoutCard title={tw.title} details={tw.details} done={tw.done} onClick={onOpenWorkouts} />}
 
       {backupDue(s) && <BackupNudge />}
+      <WeeklyNudge s={s} today={today} onOpen={onOpenWorkouts} />
 
       <div class="pair">
         <WaterCard s={s} today={today} norm={a.waterMl} />

@@ -1,6 +1,7 @@
 // State of the «Тренировки» tab (ui/workouts/WorkoutsViewModel.kt + ai/PlanGenerator.kt). One object for the whole
 // app, so the plan request, the rest timer and the open screen survive switching tabs.
 import { useLayoutEffect, useState } from "preact/hooks";
+import { correctionTarget, plannedLast7, runCorrection, type CorrectionResult } from "../../ai/correction";
 import { generatePlan } from "../../ai/plan";
 import { AiError } from "../../ai/client";
 import { parseProvider } from "../../ai/providers";
@@ -9,7 +10,7 @@ import { epochDay } from "../../dates";
 import * as db from "../../db";
 import type { PlanExercise, PlanWorkout, SetResult, WorkoutPlan, WorkoutResult } from "../../model";
 import {
-  addWorkoutLog, analysisOf, deleteWorkoutLog, getState, planOf, profileOf, saveProfileQuiet, savePlan,
+  addReview, addWeight, addWorkoutLog, analysisOf, deleteWorkoutLog, getState, planOf, profileOf, saveAnalysisQuiet, saveProfileQuiet, savePlan,
 } from "../../store";
 import { loadCatalog } from "../../workouts/catalog";
 import { restOver, setOver, unlockAudio } from "../../workouts/feedback";
@@ -24,7 +25,11 @@ export type Route =
   | { name: "detail"; pi: number; wi: number; day: number }
   | { name: "session" }
   | { name: "history" }
+  | { name: "weekly" }
   | { name: "celebrate" };
+
+export type CorrectionState =
+  | { kind: "idle" } | { kind: "running"; chars: number } | { kind: "review"; result: CorrectionResult } | { kind: "error"; message: string };
 
 export type GenState = { kind: "idle" } | { kind: "running"; chars: number; startedAt: number } | { kind: "error"; message: string };
 
@@ -39,6 +44,7 @@ class WorkoutsVm {
   active: ActiveWorkout | null = null;
   lastFinished: FinishedSummary | null = null;
   gen: GenState = { kind: "idle" };
+  corr: CorrectionState = { kind: "idle" };
   /** Time (ms) when the current rest ends; null when not resting. */
   restEndsAt: number | null = null;
   /** Timed set: when it ends; null when not running. */
@@ -103,6 +109,81 @@ class WorkoutsVm {
 
   clearGenError() {
     if (this.gen.kind === "error") { this.gen = { kind: "idle" }; this.emit(); }
+  }
+
+  // ---------------------------------------------------------------- «Итоги недели» (PlanCorrector)
+
+  /** Records today's weight (when given and new), then asks the AI to review the week. */
+  async startCorrection(weightKg: number | null, comment: string) {
+    if (this.corr.kind === "running") return;
+    if (weightKg != null) {
+      const today = epochDay();
+      const latest = [...getState().data.weights].sort((a, b) => b.epochDay - a.epochDay)[0];
+      if (!latest || latest.epochDay !== today || latest.kg !== Math.round(weightKg * 10) / 10) await addWeight(weightKg);
+    }
+    this.corr = { kind: "running", chars: 0 };
+    this.emit();
+    try {
+      const s = getState();
+      const provider = s.prefs.ai_provider ? parseProvider(s.prefs.ai_provider) : null;
+      const profile = profileOf(s);
+      if (!profile) throw new AiError("Сначала заполните анкету.");
+      const plan = planOf(s);
+      if (!plan) throw new AiError("Сначала создайте план тренировок.");
+      if (!provider) throw new AiError("ИИ не подключён. Добавьте ключ в разделе «Профиль → ИИ».");
+      const today = epochDay();
+      const { week, targetIndex } = correctionTarget(plan, today);
+      const from = today - 6;
+      const waterByDay = new Map<number, number>();
+      for (const w of s.data.water) if (w.epochDay >= from) waterByDay.set(w.epochDay, (waterByDay.get(w.epochDay) ?? 0) + w.ml);
+      const catalog = await loadCatalog();
+      const result = await runCorrection({ provider, prefs: s.prefs }, {
+        profile, analysis: analysisOf(s), plan, week, targetIndex,
+        logs: s.data.workoutLogs.filter((l) => l.epochDay >= from).sort((a, b) => a.epochDay - b.epochDay || a.startedAt - b.startedAt),
+        plannedDays: plannedLast7(plan, today),
+        food: s.data.food.filter((f) => f.epochDay >= from),
+        waterByDay,
+        weights: s.data.weights.filter((w) => w.epochDay >= today - 30),
+        health: s.data.healthDays.filter((h) => h.epochDay >= from && h.epochDay <= today),
+        comment: comment.trim(),
+        today,
+      }, catalog, (chars) => {
+        if (this.corr.kind === "running") { this.corr = { kind: "running", chars }; this.emit(); }
+      });
+      this.corr = { kind: "review", result };
+    } catch (e) {
+      this.corr = { kind: "error", message: e instanceof AiError ? e.message : `Ошибка: ${(e as Error)?.message ?? e}` };
+    }
+    this.emit();
+  }
+
+  /** Applies (or just records) the reviewed correction. */
+  async finishCorrection(apply: boolean) {
+    if (this.corr.kind !== "review") return;
+    const r = this.corr.result;
+    if (apply) {
+      const plan = planOf(getState());
+      if (plan && r.targetPhaseIndex >= 0 && r.targetPhaseIndex < plan.phases.length) {
+        const phases = [...plan.phases];
+        phases[r.targetPhaseIndex] = r.phase;
+        await savePlan({ ...plan, phases });
+      }
+      const a = analysisOf(getState());
+      if (a) await saveAnalysisQuiet({ ...a, dailyCalories: r.dailyCalories, proteinG: r.proteinG, fatG: r.fatG, carbsG: r.carbsG, createdAt: Date.now() });
+    }
+    await addReview(r.week, JSON.stringify({ ...r, applied: apply }));
+    this.corr = { kind: "idle" };
+    this.emit();
+  }
+
+  clearCorrectionError() {
+    if (this.corr.kind === "error") { this.corr = { kind: "idle" }; this.emit(); }
+  }
+
+  /** Screenshot tool: a ready correction without calling the AI. */
+  showCorrectionForDemo(result: CorrectionResult) {
+    this.corr = { kind: "review", result };
+    this.emit();
   }
 
   /** A plan workout; during its session — with the exercises of that day (edited «только в этот день»). */

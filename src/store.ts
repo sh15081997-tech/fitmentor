@@ -5,7 +5,7 @@ import { epochDay } from "./dates";
 import * as db from "./db";
 import type { TableName, Tables } from "./db";
 import {
-  DEFAULT_PROFILE, GLASS_ML, type AchievementRow, type AdvisorFavoriteRow, type FoodRow, type HealthDayRow, type MyFoodRow, type Profile, type ProfileAnalysis, type WorkoutLogRow, type WorkoutPlan,
+  DEFAULT_PROFILE, GLASS_ML, type AchievementRow, type AdvisorFavoriteRow, type FoodRow, type HealthDayRow, type MyFoodRow, type Profile, type ProfileAnalysis, type ReviewRow, type WorkoutLogRow, type WorkoutPlan,
 } from "./model";
 
 export type Data = { [T in TableName]: Tables[T][] };
@@ -325,6 +325,13 @@ export async function addAdvisorFavorite(question: string, text: string): Promis
 export async function deleteAdvisorFavorite(id: number) {
   await db.remove("advisorFavorites", id);
   set({ data: { ...state.data, advisorFavorites: state.data.advisorFavorites.filter((f) => f.id !== id) } });
+}
+
+/** A weekly correction («Итоги недели»), applied or not (ProgressRepository.addReview). */
+export async function addReview(week: number, json: string, createdAt = Date.now()) {
+  const row: ReviewRow = { id: db.nextId(state.data.reviews), createdAt, week, json };
+  await db.put("reviews", row);
+  set({ data: { ...state.data, reviews: [...state.data.reviews, row] } });
 }
 
 /** Android-compatible setting (goes into the backup). undefined removes it. */

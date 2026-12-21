@@ -23,6 +23,7 @@ import { weeksText } from "../Norms";
 import { Celebration } from "./Celebrate";
 import { FullPlanScreen, HistoryScreen, WorkoutDetailScreen } from "./PlanScreens";
 import { SessionScreen } from "./Session";
+import { WeeklyScreen } from "./Weekly";
 import { BodyFigure, FocusMusclesGrid, ProgressRing } from "./Visuals";
 import { useWvm } from "./vm";
 import "./workouts.css";
@@ -41,6 +42,7 @@ export function WorkoutsTab() {
     case "detail": return <WorkoutDetailScreen route={r} />;
     case "session": return <SessionScreen />;
     case "history": return <HistoryScreen />;
+    case "weekly": return <WeeklyScreen />;
     case "celebrate": return <Celebration summary={vm.lastFinished} onDone={() => vm.go({ name: "overview" })} />;
   }
   if (vm.gen.kind === "running") return <GeneratingView chars={vm.gen.chars} startedAt={vm.gen.startedAt} />;
@@ -214,6 +216,8 @@ function OverviewScreen({ plan }: { plan: WorkoutPlan }) {
         </>
       )}
 
+      {!finished && <WeeklyCard />}
+
       <div class="tiles3">
         <button class="atile" onClick={() => vm.go({ name: "full" })}><Icons.List style={{ color: "var(--water)" }} /><span>Весь план</span></button>
         <button class="atile" onClick={() => vm.go({ name: "history" })}><Icons.History style={{ color: "var(--fat)" }} /><span>История</span></button>
@@ -223,6 +227,24 @@ function OverviewScreen({ plan }: { plan: WorkoutPlan }) {
 
       {streakOpen && <WorkoutStreakWindow s={streak} onClose={() => setStreakOpen(false)} />}
     </div>
+  );
+}
+
+/** «Итоги недели»: what the weekly review is doing, or when it was last done. */
+function WeeklyCard() {
+  const s = useAppState();
+  const vm = useWvm();
+  const last = s.data.reviews.reduce<number | null>((m, r) => (m == null || r.createdAt > m ? r.createdAt : m), null);
+  const status = vm.corr.kind === "running" ? "ИИ разбирает вашу неделю…"
+    : vm.corr.kind === "review" ? "Корректировка готова — посмотрите и примените."
+    : last != null ? `Последняя корректировка: ${new Date(last).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}`
+    : "Раз в неделю взвесьтесь, и ИИ подстроит план под ваши результаты.";
+  return (
+    <button class="card row-card" onClick={() => vm.go({ name: "weekly" })}>
+      <span class="badge-ico weekly-ico"><Icons.Sparkle /></span>
+      <span class="grow"><b>Итоги недели</b><small>{status}</small></span>
+      <Icons.ChevronRight class="chev" />
+    </button>
   );
 }
 

@@ -280,3 +280,17 @@
   .tiles3 { gap: 14px; }
   .focus-grid { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* «Итоги недели» */
+.badge-ico.weekly-ico { background: var(--protein); color: #fff; }
+.wk-list { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 6px; line-height: 1.45; }
+.wk-day { border-top: 1px solid var(--rim); padding-top: 10px; margin-top: 10px; }
+.wk-day p { margin: 4px 0 0; }
+.wk-mark { color: var(--accent); font-weight: 600; }
+.wk-mark.new { color: var(--protein); }
+.wk-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wk-actions .btn { width: 100%; }
+.week-due { display: flex; align-items: center; gap: 14px; }
+.week-due .grow b { display: block; }
+.week-due .grow small { color: var(--text2); }
+.wk-running { display: flex; flex-direction: column; gap: 12px; min-height: 55vh; }
