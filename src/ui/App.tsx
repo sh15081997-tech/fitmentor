@@ -1,0 +1,90 @@
+import { useEffect, useState } from "preact/hooks";
+import { appearanceOf, useAppState } from "../store";
+import { Home } from "./Home";
+import { Icons } from "./icons";
+import { ToastHost } from "./kit";
+import { ProfileScreen } from "./Profile";
+
+type Tab = "home" | "workouts" | "food" | "progress" | "profile";
+
+const TABS: { id: Tab; label: string; Icon: (p: any) => any }[] = [
+  { id: "home", label: "Главная", Icon: Icons.Home },
+  { id: "workouts", label: "Тренировки", Icon: Icons.Workouts },
+  { id: "food", label: "Питание", Icon: Icons.Food },
+  { id: "progress", label: "Прогресс", Icon: Icons.Progress },
+  { id: "profile", label: "Профиль", Icon: Icons.Profile },
+];
+
+const ACCENTS: Record<string, [string, string]> = {
+  GREEN: ["#0B6B55", "#7ADCBD"], MINT: ["#0A6673", "#7CD5E2"], BLUE: ["#1C58B0", "#9CC4FF"], INDIGO: ["#4A4CB8", "#B9BCFF"],
+  PURPLE: ["#7A3FA6", "#DAB4F5"], PINK: ["#A8285C", "#FFAFC8"], ORANGE: ["#8F4708", "#FFC08A"], RED: ["#A62D24", "#FFB3AB"],
+};
+
+function useSystemDark() {
+  const q = window.matchMedia?.("(prefers-color-scheme: dark)");
+  const [dark, setDark] = useState(!!q?.matches);
+  useEffect(() => {
+    const l = (e: MediaQueryListEvent) => setDark(e.matches);
+    q?.addEventListener?.("change", l);
+    return () => q?.removeEventListener?.("change", l);
+  }, []);
+  return dark;
+}
+
+export function App() {
+  const s = useAppState();
+  const [tab, setTab] = useState<Tab>(() => (location.hash.slice(1) as Tab) || "home");
+  const look = appearanceOf(s);
+  const systemDark = useSystemDark();
+  const dark = look.theme === "DARK" || (look.theme === "AUTO" && systemDark);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = dark ? "dark" : "light";
+    root.dataset.text = look.textSize;
+    root.dataset.simple = String(look.simpleGraphics);
+    const [light, night] = ACCENTS[look.accent] ?? ACCENTS.GREEN;
+    const a = dark ? night : light;
+    root.style.setProperty("--accent", a);
+    root.style.setProperty("--accent-soft", a + "1F");
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#10211F" : "#E5EFEC"));
+  }, [dark, look.accent, look.textSize, look.simpleGraphics]);
+
+  const go = (t: Tab) => {
+    setTab(t);
+    history.replaceState(null, "", `#${t}`);
+    window.scrollTo({ top: 0 });
+  };
+
+  if (!s.ready) return null;
+
+  return (
+    <>
+      {tab === "home" && <Home onOpenProfile={() => go("profile")} />}
+      {tab === "profile" && <ProfileScreen />}
+      {(tab === "workouts" || tab === "food" || tab === "progress") && <Soon tab={tab} />}
+      <nav class="tabbar" aria-label="Разделы">
+        {TABS.map(({ id, label, Icon }) => (
+          <button class={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
+            <Icon />
+            {label}
+          </button>
+        ))}
+      </nav>
+      <ToastHost />
+    </>
+  );
+}
+
+function Soon({ tab }: { tab: Tab }) {
+  const title = TABS.find((t) => t.id === tab)!.label;
+  return (
+    <div class="screen">
+      <header class="screen-head"><h1>{title}</h1></header>
+      <div class="card">
+        <h2>Скоро</h2>
+        <p>Этот раздел переносится из Android-версии по частям. Записи из резервной копии уже сохранены и появятся здесь.</p>
+      </div>
+    </div>
+  );
+}
