@@ -4,13 +4,16 @@ import { load } from "./store";
 import "./theme.css";
 import { App } from "./ui/App";
 
-render(<App />, document.getElementById("app")!);
-
 async function start() {
-  await load();
-  // Screenshots and checks only: ?demo fills the app with made-up data (after loading, so nothing races).
+  // Screenshots and checks only: ?demo fills the app with made-up data before the first screen,
+  // so the questionnaire for a new user does not open first.
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
+    await load();
     await (await import("./demo")).loadDemo();
+    render(<App />, document.getElementById("app")!);
+  } else {
+    render(<App />, document.getElementById("app")!);
+    await load();
   }
   askPersistent();
 }

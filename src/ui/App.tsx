@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { appearanceOf, hasData, useAppState } from "../store";
+import { FoodTab } from "./food/FoodTab";
 import { Home } from "./Home";
 import { Icons } from "./icons";
 import { ToastHost } from "./kit";
@@ -63,6 +64,13 @@ export function App() {
     if (s.ready && wizard == null && !hasData(s)) setWizard("first");
   }, [s.ready]);
 
+  // The food database is fetched in the background soon after start, so it also works offline later.
+  useEffect(() => {
+    if (!s.ready) return;
+    const t = setTimeout(() => { import("../food/library").then((m) => m.loadLibrary()).catch(() => {}); }, 2500);
+    return () => clearTimeout(t);
+  }, [s.ready]);
+
   if (!s.ready) return null;
 
   if (wizard) {
@@ -78,7 +86,8 @@ export function App() {
     <>
       {tab === "home" && <Home onOpenProfile={() => go("profile")} onStart={() => setWizard("first")} />}
       {tab === "profile" && <ProfileScreen onEditProfile={() => setWizard(hasData(s) ? "edit" : "first")} />}
-      {(tab === "workouts" || tab === "food" || tab === "progress") && <Soon tab={tab} />}
+      {tab === "food" && (hasData(s) ? <FoodTab /> : <NeedProfile title="Питание" onStart={() => setWizard("first")} />)}
+      {(tab === "workouts" || tab === "progress") && <Soon tab={tab} />}
       <nav class="tabbar" aria-label="Разделы">
         {TABS.map(({ id, label, Icon }) => (
           <button class={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
@@ -89,6 +98,19 @@ export function App() {
       </nav>
       <ToastHost />
     </>
+  );
+}
+
+function NeedProfile({ title, onStart }: { title: string; onStart: () => void }) {
+  return (
+    <div class="screen">
+      <header class="screen-head"><h1>{title}</h1></header>
+      <div class="card">
+        <h2>Сначала анкета</h2>
+        <p>Чтобы считать калории и нормы, ФитМентору нужны ваш рост, вес и цель.</p>
+        <div class="actions"><button class="btn" onClick={onStart}>Заполнить анкету</button></div>
+      </div>
+    </div>
   );
 }
 

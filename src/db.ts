@@ -73,6 +73,14 @@ export async function put<T extends TableName>(t: T, row: Tables[T]): Promise<vo
   await done(tx);
 }
 
+export async function putMany<T extends TableName>(t: T, rows: Tables[T][]): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction(t, "readwrite");
+  const s = tx.objectStore(t);
+  for (const r of rows) s.put(r);
+  await done(tx);
+}
+
 export async function remove(t: TableName, key: IDBValidKey): Promise<void> {
   const db = await openDb();
   const tx = db.transaction(t, "readwrite");

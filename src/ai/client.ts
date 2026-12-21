@@ -13,16 +13,19 @@ export interface AiSettings { provider: AiProvider; prefs: Record<string, string
 
 const noKey = (p: AiProvider) => new AiError(p === "CLAUDE" ? "Ключ API не задан. Добавьте его в разделе «Профиль → ИИ»." : `Ключ ${TITLE[p]} не задан. Добавьте его в разделе «Профиль → ИИ».`);
 
-/** One request; with [schema] the answer is a JSON document. */
-export async function ask(s: AiSettings, task: AiTask, system: string, user: string, schema?: object, maxTokens = 16_000): Promise<AiReply> {
+/** One request; with [schema] the answer is a JSON document; [images] = JPEG photos (base64) sent with the text. */
+export async function ask(s: AiSettings, task: AiTask, system: string, user: string, schema?: object, maxTokens = 16_000, images: string[] = []): Promise<AiReply> {
   const key = await getKey(s.provider);
   if (!key) throw noKey(s.provider);
   switch (s.provider) {
-    case "CLAUDE": return askClaude(key, s.prefs, task, system, user, schema, maxTokens);
-    case "GEMINI": return askGemini(key, s.prefs, task, system, user, schema, maxTokens);
-    default: return askCompat(s.provider, key, s.prefs, task, system, user, schema, maxTokens);
+    case "CLAUDE": return askClaude(key, s.prefs, task, system, user, schema, maxTokens, images);
+    case "GEMINI": return askGemini(key, s.prefs, task, system, user, schema, maxTokens, images);
+    default: return askCompat(s.provider, key, s.prefs, task, system, user, schema, maxTokens, images);
   }
 }
+
+const noPhotos = (model: string) =>
+  `Модель «${model}» не читает фото. Выберите в настройках ИИ другую модель для «${TASKS.FOOD_PHOTO.title}» или другой ИИ.`;
 
 /** Free check of a key (lists models); throws AiError with a clear message. */
 export async function verifyKey(p: AiProvider, key: string): Promise<void> {
@@ -67,7 +70,7 @@ function claudeError(e: unknown): string {
   return `Ошибка: ${(e as Error)?.message ?? e}`;
 }
 
-async function askClaude(key: string, prefs: Record<string, string>, task: AiTask, system: string, user: string, schema: object | undefined, maxTokens: number): Promise<AiReply> {
+async function askClaude(key: string, prefs: Record<string, string>, task: AiTask, system: string, user: string, schema: object | undefined, maxTokens: number, images: string[]): Promise<AiReply> {
   const model = CLAUDE_MODELS[(prefs[`model_${task}`] as keyof typeof CLAUDE_MODELS) ?? ""] ?? CLAUDE_MODELS[TASKS[task].model];
   const lvl = parseLevel(prefs[`level_CLAUDE_${task}`]);
   const effort = (lvl === "LOW" || lvl === "MEDIUM" || lvl === "HIGH" ? lvl : TASKS[task].effort).toLowerCase() as "low" | "medium" | "high";
@@ -84,7 +87,12 @@ async function askClaude(key: string, prefs: Record<string, string>, task: AiTas
         model: model.id,
         max_tokens: maxTokens,
         system,
-        messages: [{ role: "user", content: user }],
+        messages: [{
+          role: "user",
+          content: images.length
+            ? [...images.map((data) => ({ type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data } })), { type: "text" as const, text: user }]
+            : user,
+        }],
         output_config: { effort, ...(schema ? { format: { type: "json_schema" as const, schema: schema as Record<string, unknown> } } : {}) },
         // If the model declines, the server retries on a suitable fallback model.
         ...(withFallback && model.supportsFallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
@@ -218,7 +226,7 @@ function geminiError(code: number, body: string, model: string | null): AiError 
 
 const GEMINI_REFUSALS = ["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY", "IMAGE_PROHIBITED_CONTENT"];
 
-async function askGemini(key: string, prefs: Record<string, string>, task: AiTask, system: string, user: string, schema: object | undefined, maxTokens: number): Promise<AiReply> {
+async function askGemini(key: string, prefs: Record<string, string>, task: AiTask, system: string, user: string, schema: object | undefined, maxTokens: number, images: string[]): Promise<AiReply> {
   let model = prefs[`gmodel_${task}`];
   if (!model) {
     const list = geminiCache ?? (await geminiModels(key).catch(() => []));
@@ -230,7 +238,7 @@ async function askGemini(key: string, prefs: Record<string, string>, task: AiTas
 
   const body = (withSchema: boolean) => JSON.stringify({
     systemInstruction: { parts: [{ text: schema && !withSchema ? `${system}\n\nОтвет — строго один JSON-объект по этой JSON Schema, без пояснений:\n${JSON.stringify(schema)}` : system }] },
-    contents: [{ role: "user", parts: [{ text: user }] }],
+    contents: [{ role: "user", parts: [...images.map((data) => ({ inlineData: { mimeType: "image/jpeg", data } })), { text: user }] }],
     generationConfig: {
       maxOutputTokens: maxOut,
       ...(schema ? { responseMimeType: "application/json", ...(withSchema ? { responseJsonSchema: schema } : {}) } : {}),
@@ -360,12 +368,13 @@ function autoLevel(p: AiProvider, task: AiTask): AiLevel | null {
   return null;
 }
 
-async function askCompat(p: AiProvider, key: string, prefs: Record<string, string>, task: AiTask, system: string, user: string, schema: object | undefined, maxTokens: number): Promise<AiReply> {
+async function askCompat(p: AiProvider, key: string, prefs: Record<string, string>, task: AiTask, system: string, user: string, schema: object | undefined, maxTokens: number, images: string[]): Promise<AiReply> {
   const name = TITLE[p];
   const base = BASE[p as "OPENAI" | "DEEPSEEK"];
   const offline = `Нет соединения с интернетом или сервер ${name} не отвечает.`;
   let model = prefs[`cmodel_${p}_${task}`];
   if (!model) model = chooseCompat(p, task, compatCache[p] ?? (await compatModels(p, key).catch(() => [])));
+  if (images.length && compatCache[p]?.find((m) => m.id === model)?.vision === false) throw new AiError(noPhotos(model));
   let level: AiLevel | null = parseLevel(prefs[`level_${p}_${task}`]) ?? autoLevel(p, task);
   let mode: "NONE" | "SCHEMA" | "OBJECT" = !schema ? "NONE" : p === "OPENAI" ? "SCHEMA" : "OBJECT";
 
@@ -377,7 +386,15 @@ async function askCompat(p: AiProvider, key: string, prefs: Record<string, strin
     const limit = level && level !== "NONE" ? maxTokens + 16_000 : maxTokens;
     return JSON.stringify({
       model,
-      messages: [{ role: "system", content: sys }, { role: "user", content: user }],
+      messages: [
+        { role: "system", content: sys },
+        {
+          role: "user",
+          content: images.length
+            ? [{ type: "text", text: user }, ...images.map((data) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${data}` } }))]
+            : user,
+        },
+      ],
       ...(p === "OPENAI" ? { max_completion_tokens: Math.min(limit, 128_000) } : { max_tokens: Math.min(limit, 384_000) }),
       ...(level ? { reasoning_effort: LEVEL_API[level] } : {}),
       ...(mode === "SCHEMA" ? { response_format: { type: "json_schema", json_schema: { name: "answer", strict: false, schema } } } : {}),
@@ -408,6 +425,7 @@ async function askCompat(p: AiProvider, key: string, prefs: Record<string, strin
     else if (mode === "SCHEMA" && (m.includes("response_format") || m.includes("json_schema") || m.includes("schema"))) { mode = "OBJECT"; r = await send(); }
     else break;
   }
+  if (images.length && (r.code === 400 || r.code === 422) && /image|vision|multimodal/.test(errMessage(r.body).toLowerCase())) throw new AiError(noPhotos(model));
   if (r.code < 200 || r.code > 299) throw compatError(p, r.code, r.body, model);
   let res = parse(r.body);
   // DeepSeek's JSON mode may return blank content when the JSON went wrong — one more try.

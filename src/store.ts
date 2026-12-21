@@ -4,7 +4,7 @@ import { makeBackup, readBackup } from "./backup";
 import { epochDay } from "./dates";
 import * as db from "./db";
 import type { TableName, Tables } from "./db";
-import { DEFAULT_PROFILE, GLASS_ML, type Profile, type ProfileAnalysis, type WorkoutPlan } from "./model";
+import { DEFAULT_PROFILE, GLASS_ML, type FoodRow, type MyFoodRow, type Profile, type ProfileAnalysis, type WorkoutPlan } from "./model";
 
 export type Data = { [T in TableName]: Tables[T][] };
 
@@ -144,6 +144,58 @@ export async function removeLastGlass(day = epochDay()) {
   await db.remove("water", last.id);
   set({ data: { ...state.data, water: state.data.water.filter((w) => w.id !== last.id) } });
 }
+
+// ---------------------------------------------------------------- food diary and own foods
+
+/** Adds diary entries (ids as Room would give them). Returns the saved rows. */
+export async function addFood(rows: Omit<FoodRow, "id">[]): Promise<FoodRow[]> {
+  if (!rows.length) return [];
+  let id = db.nextId(state.data.food);
+  const saved = rows.map((r) => ({ ...r, id: id++ }) as FoodRow);
+  await db.putMany("food", saved);
+  set({ data: { ...state.data, food: [...state.data.food, ...saved] } });
+  return saved;
+}
+
+export const updateFood = (row: FoodRow) => putRow("food", row);
+
+export async function deleteFood(id: number) {
+  await db.remove("food", id);
+  set({ data: { ...state.data, food: state.data.food.filter((f) => f.id !== id) } });
+}
+
+/** Own product / favourite / recipe: id 0 = new. Returns its id. */
+export async function saveMyFood(f: MyFoodRow): Promise<number> {
+  if (f.id === 0) {
+    const now = Date.now();
+    const row = { ...f, id: db.nextId(state.data.myFoods), createdAt: now, lastUsed: now };
+    await putRow("myFoods", row);
+    return row.id;
+  }
+  await putRow("myFoods", f);
+  return f.id;
+}
+
+export async function deleteMyFood(id: number) {
+  await db.remove("myFoods", id);
+  set({ data: { ...state.data, myFoods: state.data.myFoods.filter((f) => f.id !== id) } });
+}
+
+/** «Used now»: lastUsed and the use counter (NutritionDao.touchMyFood). */
+export async function touchMyFood(id: number) {
+  const f = state.data.myFoods.find((m) => m.id === id);
+  if (f) await putRow("myFoods", { ...f, lastUsed: Date.now(), uses: f.uses + 1 });
+}
+
+/** «Вы искали»: the last 8 searches, newest first (the Android pref food_queries). */
+export const foodQueries = (s: State) => (s.prefs.food_queries ?? "").split("\n").filter((q) => q.trim());
+
+export async function addFoodQuery(q: string) {
+  const old = foodQueries(state).filter((x) => x.toLowerCase() !== q.toLowerCase());
+  await setPref("food_queries", [q, ...old].slice(0, 8).join("\n"));
+}
+
+export const clearFoodQueries = () => setPref("food_queries", undefined);
 
 /** Saves the questionnaire (and the norms when given) into the single profile row, id 1, as Android does. */
 export async function saveProfile(p: Profile, analysis?: ProfileAnalysis | null) {
