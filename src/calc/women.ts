@@ -16,7 +16,19 @@ export interface WomanFields {
   birthDay?: number | null;
   feeding?: Feeding | null;
   cesarean?: boolean | null;
+  /** What to spare: separated belly muscles, leaking urine, low back or pelvis pain, a scar that bothers. */
+  diastasis?: boolean;
+  leak?: boolean;
+  backPain?: boolean;
+  scar?: boolean;
 }
+export type Issue = "diastasis" | "leak" | "backPain" | "scar";
+export const ISSUES: { id: Issue; label: string }[] = [
+  { id: "diastasis", label: "Диастаз" }, { id: "leak", label: "Недержание" }, { id: "backPain", label: "Боль в пояснице или тазу" }, { id: "scar", label: "Беспокоит шов" },
+];
+/** In pregnancy its own stricter rules apply, so the marks wait. */
+export const issuesOf = (p: Profile | null, today = epochDay()): Issue[] =>
+  !p || p.sex !== "FEMALE" || isPregnant(p, today) ? [] : ISSUES.filter((i) => fields(p)[i.id]).map((i) => i.id);
 
 export const fields = (p: Profile) => p as Profile & WomanFields;
 export const FULL_TERM = 40;
@@ -185,5 +197,10 @@ export function womanRules(p: Profile | null, today = epochDay()): string {
       "- не советуй диеты, голодание, жиросжигатели и добавки; тренироваться удобнее после кормления; пить больше воды.",
     );
   }
+  const has = issuesOf(p, today);
+  if (has.includes("diastasis")) out.push("- У НЕЁ ДИАСТАЗ (расхождение прямых мышц живота): без скручиваний, подъёмов корпуса и обеих ног, полных планок, отжиманий от пола, прыжков и тяжёлых весов; давай глубокие мышцы живота на выдохе, ягодицы, спину. Если живот выпирает посередине, упражнение упростить. Не обещай, что расхождение сомкнётся полностью;");
+  if (has.includes("leak")) out.push("- бывает недержание мочи: без прыжков, бега и натуживания, усилие на выдохе, мышцы тазового дна; посоветуй врача, если не проходит;");
+  if (has.includes("backPain")) out.push("- болит поясница или таз: без тяжёлых наклонов и тяг, амплитуда без боли; посоветуй врача, если боль сильная или не проходит;");
+  if (has.includes("scar")) out.push("- беспокоит шов после операции: без растяжения и сильного напряжения живота, при боли, покраснении или выделениях — к врачу;");
   return out.join("\n");
 }

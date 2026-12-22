@@ -27,6 +27,7 @@ import { FullPlanScreen, HistoryScreen, WorkoutDetailScreen } from "./PlanScreen
 import { SessionScreen } from "./Session";
 import { WeeklyScreen } from "./Weekly";
 import { LibraryScreen } from "./Library";
+import { RecoveryRow } from "../Recovery";
 import { BodyFigure, FocusMusclesGrid, ProgressRing, isWoman } from "./Visuals";
 import { useWvm } from "./vm";
 import "./workouts.css";
@@ -69,6 +70,7 @@ function UnsafePlan() {
         <p class="body">{p && isPregnant(p) ? "Он составлен до беременности, и в нём могут быть опасные упражнения." : "Он составлен до родов, а телу сейчас нужно бережное восстановление."} Составьте новый: ФитМентор оставит только подходящие упражнения.</p>
         <div class="actions"><button class="btn" onClick={() => vm.go({ name: "setup" })}><Icons.Sparkle /> Составить новый план</button></div>
       </section>
+      <RecoveryRow />
       <button class="card row-card" onClick={() => vm.go({ name: "library" })}>
         <span class="badge-ico"><Icons.Workouts /></span>
         <span class="grow"><b>Упражнения</b><small>Что можно делать сейчас, с рисунками</small></span><Icons.ChevronRight class="chev" />
@@ -90,7 +92,7 @@ function DoctorQuestion({ p, ok, onChange }: { p: Profile; ok: boolean | null; o
         <button class={`chip${ok === true ? " on" : ""}`} aria-pressed={ok === true} onClick={() => onChange(true)}>Да, разрешил</button>
         <button class={`chip${ok === false ? " on" : ""}`} aria-pressed={ok === false} onClick={() => onChange(false)}>Нет или не спрашивала</button>
       </div>
-      {ok === false && <p class="body"><b>Пока план составлять рано.</b> Спросите врача на ближайшем приёме, а сейчас подойдут спокойные прогулки, если их не запрещали.</p>}
+      {ok === false && <p class="body"><b>Пока план составлять рано.</b> Спросите врача на ближайшем приёме, а сейчас подойдут спокойные прогулки, если их не запрещали{isPregnant(p) ? "" : ", и первая ступень восстановления после родов"}.</p>}
       {ok && <p class="small">{STOP_SIGNS}</p>}
     </section>
   );
@@ -134,6 +136,7 @@ function PlanSetupScreen({ canCancel }: { canCancel: boolean }) {
         <p class="small">Что-то изменилось? Поправьте анкету во вкладке «Профиль».</p>
       </section>
 
+      {!plan && <RecoveryRow />}
       {special && <DoctorQuestion p={p} ok={doctor} onChange={setDoctor} />}
 
       <div class="field-title"><b>Дни тренировок</b><span>В анкете указано {p.trainingDaysPerWeek} раз(а) в неделю</span></div>
@@ -268,6 +271,7 @@ function OverviewScreen({ plan }: { plan: WorkoutPlan }) {
         </>
       )}
 
+      <RecoveryRow />
       {!finished && <WeeklyCard />}
 
       <div class={`tiles3${p?.sex === "FEMALE" ? " four" : ""}`}>

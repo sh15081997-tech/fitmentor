@@ -19,6 +19,7 @@ import { AnalysisRing, NormsView } from "./Norms";
 import { WomanSheet } from "./WomanForm";
 import { AppearanceSheet } from "./Appearance";
 import { CycleSheet, cycleRow } from "./Cycle";
+import { RecoverySheet } from "./Recovery";
 
 export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) {
   const s = useAppState();
@@ -31,6 +32,7 @@ export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) 
   const [ai, setAi] = useState(false);
   const [woman, setWoman] = useState(false);
   const [cycle, setCycle] = useState(false);
+  const [recovery, setRecovery] = useState(false);
   const [look, setLook] = useState(false);
   const last = s.lastBackupAt ? shortDate(dateOf(epochDay(new Date(s.lastBackupAt)))) : null;
   const provider = s.prefs.ai_provider ? parseProvider(s.prefs.ai_provider) : null;
@@ -62,6 +64,13 @@ export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) 
           <button class="list-row" onClick={() => setWoman(true)}>
             <span class="ico"><Icons.Heart /></span>
             <span class="t">Беременность и кормление<small>{stateLabel(p) || "Не отмечено"}</small></span>
+            <Icons.ChevronRight class="chev" />
+          </button>
+        )}
+        {p?.sex === "FEMALE" && !isPregnant(p) && (
+          <button class="list-row" onClick={() => setRecovery(true)}>
+            <span class="ico"><Icons.Workouts /></span>
+            <span class="t">Восстановление после родов<small>Диастаз, тазовое дно, осанка</small></span>
             <Icons.ChevronRight class="chev" />
           </button>
         )}
@@ -120,7 +129,7 @@ export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) 
         </button>
         <div class="list-row" style={{ cursor: "default" }}>
           <span class="ico"><Icons.Sparkle /></span>
-          <span class="t">Версия<small>веб 0.3 · данные совместимы с Android 1.19</small></span>
+          <span class="t">Версия<small>веб 0.4 · данные совместимы с Android 1.19</small></span>
         </div>
       </div>
 
@@ -136,6 +145,7 @@ export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) 
       )}
       {norms && p && <NormsScreen onClose={() => setNorms(false)} />}
       {woman && p && <WomanSheet onClose={() => setWoman(false)} />}
+      {recovery && <RecoverySheet onClose={() => setRecovery(false)} />}
       {cycle && <CycleSheet onClose={() => setCycle(false)} />}
       {look && <AppearanceSheet onClose={() => setLook(false)} />}
       {ai && <AiScreen onClose={() => setAi(false)} />}

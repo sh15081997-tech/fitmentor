@@ -2,7 +2,7 @@
 import { useState } from "preact/hooks";
 import { localAnalysis } from "../calc/forecast";
 import {
-  FULL_TERM, MAX_WEEK, babyAge, extra, fields, goalAllowed, isPregnant, planFor, pregnancyGain, pregnancyWeek, sanitizeWoman, stateLabel,
+  FULL_TERM, ISSUES, MAX_WEEK, babyAge, extra, fields, goalAllowed, isPregnant, planFor, pregnancyGain, pregnancyWeek, sanitizeWoman, stateLabel,
   trimester, weeksSinceBirth, womanErrors, womanState, LOSS_FROM_WEEK, type WomanFields, type WomanState,
 } from "../calc/women";
 import { dateOf, epochDay } from "../dates";
@@ -13,6 +13,7 @@ import { profileOf, saveProfile, useAppState } from "../store";
 import { Chips, Errors, Measure, Opt, Q } from "./controls";
 import { Icons } from "./icons";
 import { Sheet, toast } from "./kit";
+import { cleanPlan } from "./Recovery";
 
 const STATES: { id: WomanState; pic: string; label: string; hint: string }[] = [
   { id: "NONE", pic: "🌿", label: "Ничего из этого", hint: "Обычные нормы и тренировки" },
@@ -78,6 +79,12 @@ export function WomanForm({ p, update }: { p: Profile; update: (f: (x: Profile) 
             onTap={(id) => set({ cesarean: id === "C" })} />
         </>
       )}
+      {cur !== "PREGNANT" && (
+        <>
+          <Q hint="Уберу опасные упражнения и подберу восстановление. Можно пропустить">Если беспокоит после родов</Q>
+          <Chips items={ISSUES.filter((i) => i.id !== "scar" || !born || f.cesarean || f.scar)} isOn={(id) => !!f[id]} onTap={(id) => set({ [id]: !f[id] })} />
+        </>
+      )}
       {e.kcal > 0 && !womanErrors(p, today).length && (
         <div class="panel"><b>К норме добавится {e.kcal} ккал</b><p class="note" style={{ marginTop: 4 }}>и учтутся белок (+{e.proteinG} г к обычной потребности) и вода (+{ruDec(e.waterMl / 1000)} л).</p></div>
       )}
@@ -98,6 +105,7 @@ export function WomanSheet({ onClose }: { onClose: () => void }) {
     if (errors.length) { setShow(true); return; }
     const n = sanitizeWoman(p);
     await saveProfile(n, localAnalysis(n));
+    await cleanPlan(n);
     toast(n.goal !== p.goal ? `Нормы пересчитаны. Цель теперь — «${labelOf(GOALS, n.goal)}»` : "Нормы пересчитаны");
     onClose();
   };

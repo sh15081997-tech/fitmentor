@@ -1,0 +1,18 @@
+.rec-dots { display: flex; gap: 6px; margin-bottom: 12px; }
+.rec-dots i { flex: 1; height: 8px; border-radius: 4px; background: var(--track); }
+.rec-dots i.on { background: color-mix(in srgb, var(--accent) 55%, var(--track)); }
+.rec-dots i.done { background: var(--accent); }
+.rec-session { display: grid; gap: 14px; }
+.rec-session .viewer-motion { margin: 0; }
+.rec-how { font-size: 1.05rem; line-height: 1.5; color: var(--text); margin: 0; }
+.rec-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; line-height: 1.4; }
+.rec-asks { display: grid; gap: 8px; margin: 12px 0; }
+.rec-asks .chip { white-space: normal; text-align: left; height: auto; min-height: 44px; }
+.gap-chart { display: flex; align-items: flex-end; gap: 10px; height: 92px; margin: 14px 0; }
+.gap-chart span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.gap-chart i { width: 26px; border-radius: 8px; background: var(--accent); }
+.gap-chart i.wide { background: var(--warning); }
+.gap-chart small { font-size: 0.72rem; color: var(--text2); white-space: nowrap; }
+.overlay .card > p + .btn.wide, .overlay .card > .check + .btn.wide { margin-top: 14px; }
+.overlay .card > .actions + .note { margin-top: 12px; }
+.window .rec-asks ~ .actions .btn { flex: 1 1 auto; }

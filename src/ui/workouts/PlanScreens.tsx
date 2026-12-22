@@ -9,12 +9,13 @@ import {
 } from "../../workouts/catalog";
 import { DAY_FULL, DAY_SHORT, dayKey, exercisesFor, phaseIndexForWeek, totalWeeks, weekOf } from "../../workouts/schedule";
 import { Page } from "../food/parts";
+import { RecoveryWarmup } from "../Recovery";
 import { Icons } from "../icons";
 import { Window } from "../kit";
 import { unsuitable } from "../../workouts/safety";
 import { WOMEN } from "../../workouts/women";
 import { workoutZones, zoneName } from "../../workouts/zones";
-import { toPlan } from "./Library";
+import { toPlan } from "./toPlan";
 import { ExerciseViewer, MuscleTile, PlanExerciseVisual, isWoman } from "./Visuals";
 import { useWvm, type Route } from "./vm";
 
@@ -95,6 +96,7 @@ export function WorkoutDetailScreen({ route }: { route: Extract<Route, { name: "
     <Page title={w.title} onBack={() => vm.go({ name: "overview" })}>
       <p class="lead">{DAY_FULL[w.dayOfWeek - 1]} · {w.location} · {w.durationMin} мин · ~{w.kcal} ккал<br /><span class="muted small">Фаза: {phase.name}</span></p>
       <button class="btn wide" onClick={() => (vm.active ? setConfirm(true) : start())}><Icons.Play /> Начать тренировку</button>
+      <RecoveryWarmup />
       <TargetMuscles exercises={w.exercises} cat={cat} />
       <section class="card"><h2>Разминка</h2><p class="body">{w.warmup}</p></section>
       <EditableExerciseList plan={p} pi={route.pi} wi={route.wi} day={route.day} exercises={w.exercises} cat={cat}

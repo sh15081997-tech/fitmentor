@@ -9,6 +9,7 @@ import {
   clock, formatWeight, isCounted, isTimed, minutesIn, movesIn, repsWord, setCounts, setTarget, type ActiveWorkout,
 } from "../../workouts/schedule";
 import { Icons } from "../icons";
+import { RecoveryWarmup } from "../Recovery";
 import { Window } from "../kit";
 import { MotionFigure } from "../../motion/MotionFigure";
 import { moveFor } from "../../workouts/safety";
@@ -51,7 +52,7 @@ export function SessionScreen() {
   let body: ComponentChildren;
   if (a.step === 0) {
     body = (
-      <TimerStep key="warm" text={w.warmup} sub="Разогрейте суставы перед нагрузкой" main="Разминка готова" second="Пропустить разминку"
+      <TimerStep key="warm" before={<RecoveryWarmup />} text={w.warmup} sub="Разогрейте суставы перед нагрузкой" main="Разминка готова" second="Пропустить разминку"
         onMain={() => vm.nextStep()} onSecond={() => vm.nextStep()} onEnd={vm.signalTimerEnd} />
     );
   } else if (a.step > n) {
@@ -93,7 +94,8 @@ export function SessionScreen() {
 
 // ---------------------------------------------------------------- warm-up / cool-down
 
-function TimerStep({ text, sub, main, second, onMain, onSecond, onEnd }: {
+function TimerStep({ text, sub, main, second, onMain, onSecond, onEnd, before }: {
+  before?: ComponentChildren;
   text: string; sub: string; main: string; second: string; onMain: () => void; onSecond: () => void; onEnd: () => void;
 }) {
   const total = minutesIn(text) * 60;
@@ -114,6 +116,7 @@ function TimerStep({ text, sub, main, second, onMain, onSecond, onEnd }: {
   return (
     <>
       <div class="sess-body">
+        {before}
         <div class="center-col">
           <ProgressRing progress={over ? 1 : 1 - remaining / (total * 1000)} size={190} stroke={12}>
             <b class="ring-time">{over ? "Время вышло" : clock(Math.ceil(remaining / 1000))}</b>

@@ -39,9 +39,10 @@ export function MotionFigure({ move, woman, animate = false, aspect = 1, class: 
     return `${(cx - w / 2 - pad).toFixed(1)} ${(-(bottom + h) - pad).toFixed(1)} ${(w + pad * 2).toFixed(1)} ${(h + pad * 2).toFixed(1)}`;
   }, [move, aspect]);
   const list = shapes(m, frame(m, phase), woman);
+  const glow = m.glow && animate && !still() ? 0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, phase / 0.94)) : undefined;
   return (
     <svg class={`motion ${cls ?? ""}`} viewBox={box} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : "true"}>
-      {list.map((s) => (s.w ? <path d={s.d} class={`m-${s.tone} st`} stroke-width={s.w} /> : <path d={s.d} class={`m-${s.tone}`} />))}
+      {list.map((s) => (s.w ? <path d={s.d} class={`m-${s.tone} st`} stroke-width={s.w} /> : <path d={s.d} class={`m-${s.tone}`} opacity={s.tone === "hi" ? glow : undefined} />))}
     </svg>
   );
 }

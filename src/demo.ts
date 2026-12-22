@@ -166,7 +166,7 @@ async function demoWoman(kind: string, oldPlan: boolean) {
   const { localAnalysis } = await import("./calc/forecast");
   const { planFor } = await import("./calc/women");
   const { WOMEN } = await import("./workouts/women");
-  const { toPlan } = await import("./ui/workouts/Library");
+  const { toPlan } = await import("./ui/workouts/toPlan");
   const { profileOf, planOf, saveProfileQuiet, saveAnalysisQuiet, savePlan, setPref } = await import("./store");
   const today = epochDay();
   const s = getState();
@@ -179,6 +179,12 @@ async function demoWoman(kind: string, oldPlan: boolean) {
   await saveProfileQuiet(p);
   await saveAnalysisQuiet(localAnalysis(p));
   if (kind !== "pregnant") await setPref("web_cycle", JSON.stringify({ days: [0, 1, 2, 3, 28, 29, 30, 31, 32, 56, 57].map((d) => today - 57 + d) }));
+  // ?demo&woman=feeding&gap: a gap found, the second step
+  if (new URLSearchParams(location.search).has("gap")) {
+    await saveProfileQuiet({ ...p, diastasis: true, leak: true } as Profile);
+    await setPref("web_recovery", JSON.stringify({ step: 2, onStep: 6, doctorOk: true, birth: today - 70, done: [1, 2, 3, 5, 6, 8, 9].map((d) => today - d),
+      checks: [{ day: today - 29, fingers: 4, bulge: true }, { day: today - 15, fingers: 3, bulge: true }] }));
+  }
   if (oldPlan) return;
   const pick = (moves: string) => moves.split(" ").map((m) => toPlan(WOMEN.find((x) => x.move === m)!));
   const plan = planOf(getState())!;

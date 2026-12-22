@@ -15,6 +15,7 @@ import { Icons } from "./icons";
 import { Window } from "./kit";
 import { changeLine } from "../calc/weight";
 import { CycleCard } from "./Cycle";
+import { RecoveryCard } from "./Recovery";
 import { StepsCard } from "./steps/Steps";
 import { RecordWeightDialog, WeightDialog } from "./weight/Weight";
 import { TodayWorkoutCard, todayWorkout } from "./workouts/WorkoutsTab";
@@ -113,6 +114,7 @@ function Today({ s, today, now, onOpenWorkouts }: { s: State; today: number; now
 
       {tw && <TodayWorkoutCard title={tw.title} details={tw.details} done={tw.done} onClick={onOpenWorkouts} />}
 
+      <RecoveryCard />
       <CycleCard />
 
       {backupDue(s) && <BackupNudge />}

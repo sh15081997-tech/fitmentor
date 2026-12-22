@@ -1,6 +1,5 @@
 // «Упражнения»: women's exercises by zone, with the drawn movement and how to do it. Works without the AI.
 import { useState } from "preact/hooks";
-import type { PlanExercise } from "../../model";
 import { profileOf, useAppState } from "../../store";
 import { WOMAN_ZONES } from "../../options";
 import { useCatalog } from "../../workouts/catalog";
@@ -9,13 +8,11 @@ import { WOMEN, type WomanExercise } from "../../workouts/women";
 import { zoneName } from "../../workouts/zones";
 import { Page, Toggle } from "../food/parts";
 import { ExerciseViewer, PlanExerciseVisual } from "./Visuals";
+import { RecoveryRow } from "../Recovery";
+import { toPlan } from "./toPlan";
 import { useWvm } from "./vm";
 
 const EQUIP: Record<string, string> = { BANDS: "резинка", DUMBBELLS: "гантели", KETTLEBELL: "гиря или гантель", FITBALL: "большой мяч" };
-
-export const toPlan = (w: WomanExercise): PlanExercise => ({
-  name: w.ru, sets: w.group === "CARDIO" || w.group === "STRETCH" ? 1 : 3, reps: w.reps, weightKg: 0, restSec: 60, kcal: 20, technique: w.how, notes: "", catalogId: w.id, muscle: w.group,
-});
 
 export function LibraryScreen() {
   const s = useAppState();
@@ -29,6 +26,7 @@ export function LibraryScreen() {
   const list = WOMEN.filter((w) => w.zone === zone && (!special || !onlyOk || !unsuitable(p, toPlan(w), cat)));
   return (
     <Page title="Упражнения" onBack={() => vm.go({ name: "overview" })}>
+      <RecoveryRow all />
       <div class="scroller zone-chips">
         {WOMAN_ZONES.map((z) => <button class={`chip${zone === z.id ? " on" : ""}`} aria-pressed={zone === z.id} onClick={() => setZone(z.id)}>{z.label}</button>)}
       </div>

@@ -63,6 +63,8 @@ export interface Motion {
   hi: Zone[];
   /** Seconds for one way. */
   sec?: number;
+  /** The work is inside: the muscle lights up as it tightens. */
+  glow?: boolean;
   /** Goes round (run, bike) instead of there and back. */
   loop?: boolean;
 }

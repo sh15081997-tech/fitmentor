@@ -10,6 +10,10 @@ const J = [
   ["work", "woman=none#workouts"], ["work-dark", "woman=none&dark#workouts"], ["unsafe", "woman=pregnant&oldplan#workouts"], ["setup", "woman=pregnant#workouts", ["Новый план", "Да, разрешил"]],
   ["library", "woman=none#workouts", ["Упражнения"]], ["library-preg-waist", "woman=pregnant#workouts", ["Упражнения", "Талия и живот"]], ["detail", "woman=none#workouts", ["Посмотреть|Начать"]],
   ["viewer", "woman=none#workouts", ["Упражнения", "Ягодичный мостик"]], ["session", "woman=none#workouts", ["Начать", "Начать тренировку", "Дальше|Пропустить|Начать упражнения"]],
+  ["rec-home", "woman=feeding&gap#home"], ["rec", "woman=feeding&gap#profile", ["Восстановление после родов"], 390, 2900], ["rec-new", "woman=feeding#profile", ["Восстановление после родов"], 390, 2600],
+  ["rec-run", "woman=feeding&gap#profile", ["Восстановление после родов", "Начать занятие"]], ["rec-gap", "woman=feeding&gap#profile", ["Восстановление после родов", "Измерить снова"], 390, 1250],
+  ["rec-ask", "woman=feeding&gap#profile", ["Восстановление после родов", "Перейти дальше", "Подтекает"]], ["rec-form", "woman=feeding&gap#profile", ["Беременность и кормление"], 390, 1500],
+  ["rec-warm", "woman=feeding&gap#workouts", ["Начать"]], ["rec-lib", "woman=none#workouts", ["Упражнения"]], ["rec-dark", "woman=feeding&gap&dark#profile", ["Восстановление после родов"]], ["rec-ipad", "woman=feeding&gap#profile", ["Восстановление после родов"], 820, 1180],
   ["man-work", "#workouts"], ["man-detail", "#workouts", ["Посмотреть|Начать"]], ["man-viewer", "#workouts", ["Посмотреть|Начать", "Жим гантелей"]],
   ["ipad-library", "woman=none#workouts", ["Упражнения"], 820, 1180], ["ipad-home", "woman=none#home", [], 1180, 820],
 ];
@@ -27,7 +31,7 @@ await Promise.all([0, 1, 2, 3].map(async (k) => {
       await sleep(450);
     }
     await p.evaluate(() => document.fonts.ready);
-    await p.screenshot({ path: `${out}/${name}.png`, fullPage: !clicks.length || !["viewer", "man-viewer", "session"].includes(name) });
+    await p.screenshot({ path: `${out}/${name}.png`, fullPage: !clicks.length || !(/^rec-?/.test(name) || ["viewer", "man-viewer", "session"].includes(name)) });
     const wide = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     console.log(name, wide ? "WIDER THAN SCREEN" : "ok", errs.join(" | "));
     await ctx.close();
