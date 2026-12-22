@@ -79,6 +79,28 @@ export function DeficitGauge({ b, onInfo }: { b: DayBalance; onInfo?: () => void
   );
 }
 
+/** Pregnant or breastfeeding without a weight goal: eating enough is the aim, so no «deficit» is shown. */
+export function EnoughGauge({ b, onInfo }: { b: DayBalance; onInfo?: () => void }) {
+  const t = b.norm > 0 ? Math.min(1, b.eaten / b.norm) : 0;
+  const left = Math.round(b.norm - b.eaten);
+  const over = b.eaten > b.norm * 1.15;
+  return (
+    <div class="gauge" role="img" aria-label={`Съедено ${Math.round(b.eaten)} из ${b.norm} килокалорий`}>
+      <div class="gauge-box">
+        <svg viewBox="0 0 340 186" width="100%">
+          <path d={arc(0, 1, 124)} stroke="var(--track)" stroke-width="16" fill="none" stroke-linecap="round" />
+          {t > 0.01 && <path d={arc(0, t, 124)} stroke="var(--accent)" stroke-width="16" fill="none" stroke-linecap="round" />}
+        </svg>
+        <div class="gauge-center">
+          <button class="gauge-word" onClick={onInfo}>Съедено сегодня <Icons.Info /></button>
+          <div class="gauge-value">{int(b.eaten)}</div>
+        </div>
+      </div>
+      <div class="gauge-status">{left > 0 ? <>До нормы ещё <b style={{ color: "var(--text)", fontWeight: 650 }}>{int(left)} ккал</b>. Не пропускайте еду</> : over ? "Норма на сегодня с запасом" : "Норма на сегодня набрана"}</div>
+    </div>
+  );
+}
+
 function StatusLine({ b }: { b: DayBalance }) {
   const v = projected(b);
   const color = v >= b.goal ? "var(--success)" : v >= 0 ? "var(--warning)" : "var(--danger)";

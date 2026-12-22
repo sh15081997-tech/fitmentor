@@ -3,15 +3,19 @@ import { useRef, useState } from "preact/hooks";
 import { dateOf, epochDay, shortDate } from "../../dates";
 import { plural } from "../../format";
 import type { PlanExercise, WorkoutPlan, WorkoutResult } from "../../model";
-import { planOf, useAppState } from "../../store";
+import { getState, planOf, profileOf, useAppState } from "../../store";
 import {
-  MUSCLE_LABEL, guessMuscle, muscleOf, muscleShort, phaseColor, useCatalog, workoutMuscles, type Catalog,
+  MUSCLE_LABEL, guessMuscle, muscleOf, muscleShort, phaseColor, useCatalog, workoutMuscles, type Catalog, type Muscle,
 } from "../../workouts/catalog";
 import { DAY_FULL, DAY_SHORT, dayKey, exercisesFor, phaseIndexForWeek, totalWeeks, weekOf } from "../../workouts/schedule";
 import { Page } from "../food/parts";
 import { Icons } from "../icons";
 import { Window } from "../kit";
-import { ExerciseViewer, MuscleTile, PlanExerciseVisual } from "./Visuals";
+import { unsuitable } from "../../workouts/safety";
+import { WOMEN } from "../../workouts/women";
+import { workoutZones, zoneName } from "../../workouts/zones";
+import { toPlan } from "./Library";
+import { ExerciseViewer, MuscleTile, PlanExerciseVisual, isWoman } from "./Visuals";
 import { useWvm, type Route } from "./vm";
 
 // ---------------------------------------------------------------- whole plan
@@ -113,13 +117,14 @@ export function WorkoutDetailScreen({ route }: { route: Extract<Route, { name: "
 
 /** «Целевые мышцы»: figure tiles of the groups this workout trains. */
 function TargetMuscles({ exercises, cat }: { exercises: PlanExercise[]; cat: Catalog }) {
-  const muscles = workoutMuscles(exercises, cat);
+  const woman = isWoman();
+  const muscles: string[] = woman ? workoutZones(exercises, cat) : workoutMuscles(exercises, cat);
   if (!muscles.length) return null;
   return (
     <>
-      <h2 class="sub-title">Целевые мышцы</h2>
+      <h2 class="sub-title">{woman ? "Зоны внимания" : "Целевые мышцы"}</h2>
       <div class="scroller target-muscles">
-        {muscles.map((m) => <span class="tm"><MuscleTile group={m} size={56} /><b>{muscleShort(m)}</b></span>)}
+        {muscles.map((m) => <span class="tm"><MuscleTile group={m} size={56} /><b>{woman ? zoneName(m) : muscleShort(m as Muscle)}</b></span>)}
       </div>
     </>
   );
@@ -243,6 +248,9 @@ function ExercisePicker({ plan, cat, replacing, onPick, onClose }: {
   const [q, setQ] = useState("");
   const seen = new Set<string>();
   const all = plan.phases.flatMap((ph) => ph.workouts.flatMap((w) => w.exercises)).filter((e) => !seen.has(e.name.toLowerCase()) && !!seen.add(e.name.toLowerCase()));
+  const woman = isWoman();
+  const profile = profileOf(getState());
+  if (woman) for (const w of WOMEN) if (!seen.has(w.ru.toLowerCase()) && !unsuitable(profile, toPlan(w), cat)) { seen.add(w.ru.toLowerCase()); all.push(toPlan(w)); }
   const same = replacing ? muscleOf(replacing, cat) : null;
   const query = q.trim().toLowerCase();
   const list = all
@@ -262,7 +270,7 @@ function ExercisePicker({ plan, cat, replacing, onPick, onClose }: {
       )}
       {same && !query && <p class="small">Сначала — упражнения на ту же группу: {MUSCLE_LABEL[same].toLowerCase()}.</p>}
       <div class="pick-list">
-        {list.slice(0, 40).map((e) => (
+        {list.slice(0, woman ? 90 : 40).map((e) => (
           <button class="pick-row" onClick={() => onPick(e)}>
             <PlanExerciseVisual e={e} cat={cat} size={48} />
             <span class="grow"><b>{e.name}</b><small>{MUSCLE_LABEL[muscleOf(e, cat)]}</small></span>

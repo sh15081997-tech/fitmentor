@@ -62,7 +62,7 @@ await click("Начать", { exact: true });
 await waitText("Начать тренировку");
 await sleep(800);
 await shot("detail", true);
-check(await page.evaluate(() => document.querySelectorAll(".ephoto i").length > 0), "рисунки упражнений есть");
+check(await page.evaluate(() => document.querySelectorAll(".motion-tile svg").length > 0), "рисунки упражнений есть");
 
 await click("Действия: Жим гантелей лёжа");
 await shot("menu");

@@ -166,7 +166,7 @@ await click("Готово");
 // ---- water, week strip, review
 await waitText("Разбор питания");
 const before = await body();
-await click("Выпил стакан");
+await click("Добавить стакан");
 await sleep(300);
 check((await body()) !== before, "стакан воды добавился");
 await click("Разбор питания");

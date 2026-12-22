@@ -1,6 +1,9 @@
 /* The drawn person: flat shapes in the colours of the theme */
-.motion { --fig: #8d9aa5; --fig-edge: #74818c; --fig-far: #b4bdc5; --fig-hair: #5f6b76; --fig-thing: #56616b; --fig-soft: #d5dce1; display: block; }
-:root[data-theme="dark"] .motion { --fig: #8794a0; --fig-edge: #66727e; --fig-far: #5b6671; --fig-hair: #b9c3cc; --fig-thing: #b3bdc6; --fig-soft: #3b444d; }
+.motion {
+  --fig: color-mix(in srgb, var(--text3) 52%, var(--window)); --fig-far: color-mix(in srgb, var(--text3) 30%, var(--window));
+  --fig-edge: color-mix(in srgb, var(--text3) 72%, var(--window)); --fig-hair: color-mix(in srgb, var(--text3) 82%, var(--window));
+  --fig-thing: color-mix(in srgb, var(--text2) 92%, var(--window)); --fig-soft: color-mix(in srgb, var(--text3) 20%, var(--window)); display: block;
+}
 .motion path.st { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .motion .m-edge.st { stroke: var(--fig-edge); }
 .motion .m-body { fill: var(--fig); }

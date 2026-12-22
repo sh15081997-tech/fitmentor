@@ -1,6 +1,8 @@
 // «Итоги недели»: the weekly plan correction (ai/PlanCorrector.kt — same texts, same safety limits).
 import { minCalories, dailyCalories } from "../calc/nutrition";
 import { womanRules } from "../calc/women";
+import { aiCycle } from "./cycle";
+import { catalogFor, safePhase } from "../workouts/safety";
 import { epochDay } from "../dates";
 import type { FoodRow, HealthDayRow, PlanPhase, Profile, ProfileAnalysis, WeightRow, WorkoutLogRow, WorkoutPlan, WorkoutResult } from "../model";
 import { linkPhase, type Catalog } from "../workouts/catalog";
@@ -177,16 +179,16 @@ export const plannedLast7 = (plan: WorkoutPlan, today: number) =>
   Array.from({ length: 7 }, (_, i) => today - 6 + i).filter((d) => dayOf(plan, d).workouts.length > 0).length;
 
 export async function runCorrection(s: AiSettings, w: WeekInput, catalog: Catalog, onProgress?: (chars: number) => void): Promise<CorrectionResult> {
-  const user = correctionUser(w) + "\n\nКАТАЛОГ УПРАЖНЕНИЙ (номер: название)\n" + catalog.promptList();
+  const user = correctionUser(w) + "\n\nКАТАЛОГ УПРАЖНЕНИЙ (номер: название)\n" + catalog.promptList(catalogFor(w.profile, catalog));
   // Streamed from every service (as Android): no timeouts on a long answer, and «Пишет корректировку: N знаков».
-  const reply = await ask(s, "CORRECTION", CORRECTION_SYSTEM + womanRules(w.profile), user, CORRECTION_SCHEMA, 32_000, [], undefined, (t) => onProgress?.(t.length));
+  const reply = await ask(s, "CORRECTION", CORRECTION_SYSTEM + womanRules(w.profile) + aiCycle(), user, CORRECTION_SCHEMA, 32_000, [], undefined, (t) => onProgress?.(t.length));
   let r: CorrectionResult;
   try {
     r = parseCorrection(reply.text, w.plan.phases[w.targetIndex], w.analysis, w.profile);
   } catch {
     throw new AiError("Не удалось разобрать ответ ИИ. Попробуйте ещё раз.");
   }
-  return { ...r, phase: linkPhase(r.phase, catalog), targetPhaseIndex: w.targetIndex, week: w.week };
+  return { ...r, phase: safePhase(linkPhase(r.phase, catalog), w.profile, catalog), targetPhaseIndex: w.targetIndex, week: w.week };
 }
 
 /** Days since the last weekly review (or the plan start); the «Пора подвести итоги» banner shows from 7. */

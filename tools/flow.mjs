@@ -46,17 +46,28 @@ await click("Начать");
 await waitTitle("Выберите ИИ"); await shot();
 await click("Gemini"); await sleep(200); await shot();
 await click("Пока без ИИ");
-await waitTitle("Какая у вас главная цель?"); await shot();
-await click("Похудеть");
 await waitTitle("Ваш пол"); await shot();
-await click("Мужской");
+// woman=pregnant | feeding | none: her questions; without it — a man.
+const woman = process.argv.find((a) => a.startsWith("woman="))?.slice(6);
+await click(woman ? "Женский" : "Мужской");
+if (woman) {
+  await waitTitle("Беременность и кормление"); await shot();
+  await click({ pregnant: "Я беременна", feeding: "Кормлю грудью", none: "Ничего из этого" }[woman]);
+  if (woman === "feeding") await page.evaluate(() => {
+    const i = document.querySelector('input[type="date"]'), d = new Date(Date.now() - 100 * 86400000);
+    i.value = d.toISOString().slice(0, 10); i.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await sleep(200); await shot(); await nextBtn();
+}
+await waitTitle("Какая у вас главная цель?"); await shot();
+await click(woman === "pregnant" ? "Здоров" : "Похудеть");
 await waitTitle("Давайте знакомиться");
 await nextBtn(); await sleep(200); await shot(); // errors shown: no name
 await page.type("#name", "Тест");
 await nextBtn();
 await waitTitle("Рост и вес"); await shot();
 await nextBtn();
-await waitTitle("Какой вес — ваша цель?"); await shot();
+if (woman !== "pregnant") await waitTitle("Какой вес — ваша цель?"); await sleep(400); await shot();
 for (;;) {
   const t = await title();
   if (t === "Питание") break;
@@ -68,11 +79,11 @@ for (;;) {
 }
 await nextBtn();
 await waitTitle("Составляю ваш план"); await shot();
-await waitTitle("Ваш прогноз"); await sleep(300); await shot();
+await waitTitle(woman === "pregnant" ? "Что вас ждёт" : "Ваш прогноз"); await sleep(300); await shot();
 await nextBtn();
 await waitTitle("Ваши нормы"); await shot();
 await nextBtn();
-await page.waitForFunction(() => document.body.innerText.includes("Дефицит") || document.body.innerText.includes("Профицит"), { timeout: 10000 });
+await page.waitForFunction(() => document.body.innerText.includes("Дефицит") || document.body.innerText.includes("Профицит") || document.body.innerText.includes("Съедено сегодня"), { timeout: 10000 });
 await sleep(800);
 n++; await page.screenshot({ path: `${out}/${tag}-${String(n).padStart(2, "0")}.png`, fullPage: true }); console.log(n, "home");
 await page.goto("http://localhost:5181/#profile", { waitUntil: "networkidle0" });

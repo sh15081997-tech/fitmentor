@@ -42,7 +42,7 @@ export function proteinPerKg(goal: Goal): number {
 export function macros(p: Profile, calories: number) {
   const w = formulaWeight(p);
   const more = extra(p).proteinG;
-  const proteinG = Math.round(Math.max(proteinPerKg(p.goal) * w, more > 0 ? w + more : 0));
+  const proteinG = Math.round(proteinPerKg(p.goal) * w + more);
   const fatG = Math.round(Math.max(0.8 * w, (calories * 0.25) / 9));
   const carbsG = Math.max(0, Math.round((calories - proteinG * 4 - fatG * 9) / 4));
   return { proteinG, fatG, carbsG };
@@ -87,7 +87,7 @@ export function baseAnalysis(p: Profile): ProfileAnalysis {
   const more = extra(p);
   const special = !state ? "" : `${state}${more.kcal > 0 ? `: к норме добавлено ${more.kcal} ккал и учтены дополнительные белок и вода` : ""}. `;
   return {
-    womanKcal: more.kcal, womanWater: more.waterMl,
+    womanKcal: more.kcal, womanWater: more.waterMl, womanProtein: more.proteinG,
     summary: special + `Нормы рассчитаны по формуле Миффлина — Сан-Жеора без ИИ. ИМТ${isPregnant(p) ? " до беременности" : ""} ${b} (${bmiCategory(b)}). Чтобы получить персональный разбор, нажмите «Пересчитать с ИИ».`,
     bmi: b, dailyCalories: calories, proteinG: m.proteinG, fatG: m.fatG, carbsG: m.carbsG, waterMl: waterMl(p),
     weeklyWeightChangeKg: weeklyChangeKg(p), recommendations: [], warnings: [], byAi: false, createdAt: 0,

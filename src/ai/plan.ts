@@ -1,7 +1,9 @@
 // The workout plan from the AI: ai/PlanPrompts.kt (same texts) and ai/PlanGenerator.kt.
 import { LOCATION, labelOf } from "../options";
 import type { Profile, ProfileAnalysis, WorkoutPlan } from "../model";
+import { womanRules } from "../calc/women";
 import { linkPlan, type Catalog } from "../workouts/catalog";
+import { catalogFor, safePlan } from "../workouts/safety";
 import { DAY_FULL, sanitize } from "../workouts/schedule";
 import { profileText } from "./analysis";
 import { AiError, ask, extractJson, type AiSettings } from "./client";
@@ -46,6 +48,16 @@ export const PLAN_SYSTEM = `Ты — опытный персональный т�
 
 overview — 3–5 предложений о логике программы. generalTips — 3–6 общих советов.
 Пиши только по-русски. Отвечай строго в JSON по схеме.`;
+
+/** Added for women: their zones and their own exercises. */
+export const WOMAN_PLAN_RULES = `
+
+Женский план:
+- Номера каталога с 1001 — женские упражнения с готовыми русскими названиями и рисунками. Бери их охотно, когда подходят инвентарь и уровень;
+  остальные номера тоже можно.
+- «Зоны внимания» из анкеты: ягодицы, талия и живот, бёдра, внутренняя часть бёдер, руки, грудь, спина и осанка, тазовое дно.
+  Выбранным зонам дай больше упражнений и подходов, остальное тело не забывай. Для ягодиц сочетай мостики, наклоны, выпады и отведения.
+- Пиши «укрепить», «подтянуть»; не обещай сжечь жир в одном месте.`;
 
 const MUSCLE_ENUM = ["CHEST", "BACK", "LEGS", "SHOULDERS", "ARMS", "ABS", "CARDIO", "STRETCH", "FULLBODY"];
 
@@ -140,9 +152,12 @@ export async function generatePlan(
   s: AiSettings, profile: Profile, analysis: ProfileAnalysis | null, days: number[], wishes: string, totalWeeks: number, catalog: Catalog,
   onProgress?: (chars: number) => void,
 ): Promise<WorkoutPlan> {
-  const reply = await ask(s, "PLAN", PLAN_SYSTEM, planUser(profile, analysis, days, totalWeeks, wishes, catalog.promptList()), PLAN_SCHEMA, 64_000, [], onProgress);
+  const reply = await ask(s, "PLAN", PLAN_SYSTEM + (profile.sex === "FEMALE" ? WOMAN_PLAN_RULES : "") + womanRules(profile),
+    planUser(profile, analysis, days, totalWeeks, wishes, catalog.promptList(catalogFor(profile, catalog))), PLAN_SCHEMA, 64_000, [], onProgress);
   try {
-    return linkPlan(parsePlan(reply.text, totalWeeks), catalog);
+    const plan = safePlan(linkPlan(parsePlan(reply.text, totalWeeks), catalog), profile, catalog);
+    if (!plan.phases.some((f) => f.workouts.length)) throw new Error("empty");
+    return plan;
   } catch {
     throw new AiError("Не удалось разобрать план от ИИ. Попробуйте ещё раз.");
   }

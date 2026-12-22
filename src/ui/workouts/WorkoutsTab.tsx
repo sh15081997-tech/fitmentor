@@ -3,12 +3,14 @@
 import { useEffect, useState } from "preact/hooks";
 import { parseProvider } from "../../ai/providers";
 import { weeksOf } from "../../calc/paces";
+import { STOP_SIGNS, isPregnant, planFor, planUnsafe, planWeeks, stateLabel } from "../../calc/women";
 import { dateOf, epochDay, shortDate } from "../../dates";
 import { plural } from "../../format";
 import type { Profile, WorkoutPlan } from "../../model";
 import { EQUIPMENT, FITNESS_LEVEL, GOALS, LOCATION, labelOf } from "../../options";
 import { getState, planOf, profileOf, useAppState } from "../../store";
-import { useCatalog, workoutMuscles, muscleShort, type Catalog } from "../../workouts/catalog";
+import { useCatalog, workoutMuscles, muscleShort, type Catalog, type Muscle } from "../../workouts/catalog";
+import { workoutZones, zoneName } from "../../workouts/zones";
 import { keepScreenOn } from "../../workouts/feedback";
 import {
   DAY_FULL, DAY_SHORT, clock, dayOf, defaultDays, isFinished, mondayOf, nextWorkoutDay, phaseIndexForWeek, totalWeeks, weekDays, weekOf,
@@ -24,7 +26,8 @@ import { Celebration } from "./Celebrate";
 import { FullPlanScreen, HistoryScreen, WorkoutDetailScreen } from "./PlanScreens";
 import { SessionScreen } from "./Session";
 import { WeeklyScreen } from "./Weekly";
-import { BodyFigure, FocusMusclesGrid, ProgressRing } from "./Visuals";
+import { LibraryScreen } from "./Library";
+import { BodyFigure, FocusMusclesGrid, ProgressRing, isWoman } from "./Visuals";
 import { useWvm } from "./vm";
 import "./workouts.css";
 
@@ -36,7 +39,11 @@ export function WorkoutsTab() {
   if (!vm.loaded) return <div class="screen"><Spinner /></div>;
 
   const r = vm.route;
+  // Pregnant or just gave birth, and the plan was made before that: it can't be opened or trained by.
+  const unsafe = planUnsafe(profileOf(s), plan);
+  if (unsafe && (r.name === "full" || r.name === "detail" || r.name === "session" || r.name === "weekly")) return <UnsafePlan />;
   switch (r.name) {
+    case "library": return <LibraryScreen />;
     case "setup": return <PlanSetupScreen canCancel={plan != null} />;
     case "full": if (plan) return <FullPlanScreen plan={plan} />; break;
     case "detail": return <WorkoutDetailScreen route={r} />;
@@ -47,7 +54,46 @@ export function WorkoutsTab() {
   }
   if (vm.gen.kind === "running") return <GeneratingView chars={vm.gen.chars} startedAt={vm.gen.startedAt} />;
   if (!plan) return <PlanSetupScreen canCancel={false} />;
+  if (unsafe) return <UnsafePlan />;
   return <OverviewScreen plan={plan} />;
+}
+
+function UnsafePlan() {
+  const vm = useWvm();
+  const p = profileOf(useAppState());
+  return (
+    <div class="screen">
+      <header class="screen-head"><h1>Тренировки</h1></header>
+      <section class="card warn-card">
+        <h2>Прежний план сейчас не подходит</h2>
+        <p class="body">{p && isPregnant(p) ? "Он составлен до беременности, и в нём могут быть опасные упражнения." : "Он составлен до родов, а телу сейчас нужно бережное восстановление."} Составьте новый: ФитМентор оставит только подходящие упражнения.</p>
+        <div class="actions"><button class="btn" onClick={() => vm.go({ name: "setup" })}><Icons.Sparkle /> Составить новый план</button></div>
+      </section>
+      <button class="card row-card" onClick={() => vm.go({ name: "library" })}>
+        <span class="badge-ico"><Icons.Workouts /></span>
+        <span class="grow"><b>Упражнения</b><small>Что можно делать сейчас, с рисунками</small></span><Icons.ChevronRight class="chev" />
+      </button>
+      <button class="card row-card" onClick={() => vm.go({ name: "history" })}>
+        <span class="badge-ico"><Icons.History /></span><span class="grow"><b>История тренировок</b></span><Icons.ChevronRight class="chev" />
+      </button>
+    </div>
+  );
+}
+
+/** Before a plan in pregnancy or after birth: has the doctor allowed it? */
+function DoctorQuestion({ p, ok, onChange }: { p: Profile; ok: boolean | null; onChange: (v: boolean) => void }) {
+  return (
+    <section class="card warn-card">
+      <h2>Врач разрешил вам тренироваться?</h2>
+      <p class="body">{stateLabel(p)}. {isPregnant(p) ? "Обычно умеренная нагрузка полезна, но бывают запреты, о которых знает только врач." : "Обычно можно начинать после осмотра врача, после кесарева сечения — позже."}</p>
+      <div class="chips doctor">
+        <button class={`chip${ok === true ? " on" : ""}`} aria-pressed={ok === true} onClick={() => onChange(true)}>Да, разрешил</button>
+        <button class={`chip${ok === false ? " on" : ""}`} aria-pressed={ok === false} onClick={() => onChange(false)}>Нет или не спрашивала</button>
+      </div>
+      {ok === false && <p class="body"><b>Пока план составлять рано.</b> Спросите врача на ближайшем приёме, а сейчас подойдут спокойные прогулки, если их не запрещали.</p>}
+      {ok && <p class="small">{STOP_SIGNS}</p>}
+    </section>
+  );
 }
 
 // ---------------------------------------------------------------- setup & generation
@@ -68,6 +114,9 @@ function PlanSetupScreen({ canCancel }: { canCancel: boolean }) {
   const [wishes, setWishes] = useState("");
   const [focus, setFocus] = useState<string[]>(p.focusMuscles ?? []);
   const provider = s.prefs.ai_provider ? parseProvider(s.prefs.ai_provider) : null;
+  const special = planFor(p) !== "NONE";
+  const woman = p.sex === "FEMALE";
+  const [doctor, setDoctor] = useState<boolean | null>(null);
   const toggleDay = (d: number) => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d]);
 
   return (
@@ -75,7 +124,8 @@ function PlanSetupScreen({ canCancel }: { canCancel: boolean }) {
       {vm.gen.kind === "error" && <ErrorCard message={vm.gen.message} onDismiss={() => vm.clearGenError()} />}
       <section class="card">
         <h2>ИИ учтёт</h2>
-        <KeyValue k="Цель" v={`${labelOf(GOALS, p.goal)}, ${weeksText(weeksOf(p))}`} />
+        <KeyValue k="Цель" v={`${labelOf(GOALS, p.goal)}, ${weeksText(planWeeks(p, weeksOf(p)))}`} />
+        {stateLabel(p) && <KeyValue k="Состояние" v={stateLabel(p)} />}
         <KeyValue k="Уровень" v={labelOf(FITNESS_LEVEL, p.fitnessLevel)} />
         <KeyValue k="Где" v={p.locations.map((l) => labelOf(LOCATION, l)).join(", ")} />
         <KeyValue k="Инвентарь" v={equipmentShort(p)} />
@@ -84,11 +134,13 @@ function PlanSetupScreen({ canCancel }: { canCancel: boolean }) {
         <p class="small">Что-то изменилось? Поправьте анкету во вкладке «Профиль».</p>
       </section>
 
+      {special && <DoctorQuestion p={p} ok={doctor} onChange={setDoctor} />}
+
       <div class="field-title"><b>Дни тренировок</b><span>В анкете указано {p.trainingDaysPerWeek} раз(а) в неделю</span></div>
       <div class="day-pills">
         {DAY_SHORT.map((d, i) => <button class={`chip${days.includes(i + 1) ? " on" : ""}`} aria-pressed={days.includes(i + 1)} onClick={() => toggleDay(i + 1)}>{d}</button>)}
       </div>
-      <div class="field-title"><b>Целевые мышцы</b><span>На что сделать упор (необязательно)</span></div>
+      <div class="field-title"><b>{woman ? "Зоны внимания" : "Целевые мышцы"}</b><span>На что сделать упор (необязательно)</span></div>
       <FocusMusclesGrid selected={focus} onChange={setFocus} />
       <label class="field">
         <span class="lbl">Пожелания к плану (необязательно)</span>
@@ -106,7 +158,7 @@ function PlanSetupScreen({ canCancel }: { canCancel: boolean }) {
         )}
         {plan && <p><b>Текущий план будет заменён. История тренировок сохранится.</b></p>}
       </section>
-      <button class="btn wide" disabled={!days.length || !provider} onClick={() => void vm.generate(days, wishes, focus)}>
+      <button class="btn wide" disabled={!days.length || !provider || (special && !doctor)} onClick={() => void vm.generate(days, wishes, focus, doctor === true)}>
         <Icons.Sparkle /> Создать план
       </button>
     </Page>
@@ -218,9 +270,10 @@ function OverviewScreen({ plan }: { plan: WorkoutPlan }) {
 
       {!finished && <WeeklyCard />}
 
-      <div class="tiles3">
+      <div class={`tiles3${p?.sex === "FEMALE" ? " four" : ""}`}>
         <button class="atile" onClick={() => vm.go({ name: "full" })}><Icons.List style={{ color: "var(--water)" }} /><span>Весь план</span></button>
         <button class="atile" onClick={() => vm.go({ name: "history" })}><Icons.History style={{ color: "var(--fat)" }} /><span>История</span></button>
+        {p?.sex === "FEMALE" && <button class="atile" onClick={() => vm.go({ name: "library" })}><Icons.Workouts style={{ color: "var(--accent)" }} /><span>Упражнения</span></button>}
         <button class="atile" onClick={() => vm.go({ name: "setup" })}><Icons.Refresh style={{ color: "var(--text2)" }} /><span>Новый план</span></button>
       </div>
       <AskAiChips quicks={AI_QUICKS.WORKOUTS} />
@@ -337,7 +390,8 @@ function PlanWorkoutCard({ d, today, done, cat, onClick }: { d: ScheduledDay; to
   const w = d.workouts[0].workout;
   const isToday = d.day === today;
   const missed = !done && d.day < today;
-  const muscles = workoutMuscles(w.exercises, cat);
+  const woman = isWoman();
+  const muscles: string[] = woman ? workoutZones(w.exercises, cat) : workoutMuscles(w.exercises, cat);
   const status = done ? " · выполнено" : missed ? " · пропущено" : isToday ? " · сегодня" : "";
   const color = done ? "var(--success)" : missed ? "var(--danger)" : isToday ? "var(--accent)" : "var(--text2)";
   return (
@@ -347,7 +401,7 @@ function PlanWorkoutCard({ d, today, done, cat, onClick }: { d: ScheduledDay; to
         <span class="pw-date" style={{ color }}>{DAY_SHORT[weekday(d.day) - 1]}, {shortDate(dateOf(d.day))}{status}</span>
         <b>{w.title}</b>
         <small>{w.durationMin} мин · {w.exercises.length} {plural(w.exercises.length, "упражнение", "упражнения", "упражнений")}</small>
-        {muscles.length > 0 && <span class="tags">{muscles.slice(0, 4).map((m) => <span>{muscleShort(m)}</span>)}</span>}
+        {muscles.length > 0 && <span class="tags">{muscles.slice(0, 4).map((m) => <span>{woman ? zoneName(m) : muscleShort(m as Muscle)}</span>)}</span>}
       </span>
       {done ? <span class="done-mark"><Icons.Check /></span> : <Icons.ChevronRight class="chev" />}
     </button>
@@ -381,7 +435,7 @@ function WorkoutStreakWindow({ s, onClose }: { s: WorkoutStreak; onClose: () => 
 export function todayWorkout(): { title: string; details: string; done: boolean } | null {
   const s = getState();
   const plan = planOf(s);
-  if (!plan) return null;
+  if (!plan || planUnsafe(profileOf(s), plan)) return null;
   const today = epochDay();
   const ref = dayOf(plan, today).workouts[0];
   if (!ref) return null;

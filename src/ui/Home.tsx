@@ -2,6 +2,7 @@
 import { useState } from "preact/hooks";
 import { forDay, spent } from "../calc/balance";
 import type { AppWorkout } from "../calc/energy";
+import { extra, isPregnant, planUnsafe, stateLabel, womanState } from "../calc/women";
 import { baseAnalysis } from "../calc/nutrition";
 import { dateOf, epochDay, longDate, shortDate } from "../dates";
 import { dec, int, liters, plural } from "../format";
@@ -9,10 +10,11 @@ import {
   addGlass, analysisOf, backupDue, currentWeight, eatenFor, planOf, profileOf, removeLastGlass, useAppState, waterFor, type State,
 } from "../store";
 import { BackupNudge } from "./Backup";
-import { DeficitGauge } from "./Gauge";
+import { DeficitGauge, EnoughGauge } from "./Gauge";
 import { Icons } from "./icons";
 import { Window } from "./kit";
 import { changeLine } from "../calc/weight";
+import { CycleCard } from "./Cycle";
 import { StepsCard } from "./steps/Steps";
 import { RecordWeightDialog, WeightDialog } from "./weight/Weight";
 import { TodayWorkoutCard, todayWorkout } from "./workouts/WorkoutsTab";
@@ -55,7 +57,7 @@ const WEEKLY_HIDDEN = "weeklyNudgeHiddenUntil";
 function WeeklyNudge({ s, today, onOpen }: { s: State; today: number; onOpen: () => void }) {
   const [hiddenUntil, setHiddenUntil] = useState(() => Number(localStorage.getItem(WEEKLY_HIDDEN) ?? 0));
   const last = s.data.reviews.reduce<number | null>((m, r) => (m == null || r.createdAt > m ? r.createdAt : m), null);
-  if (today < hiddenUntil || wvm.corr.kind !== "idle" || !reviewDue(planOf(s), last, today)) return null;
+  if (today < hiddenUntil || wvm.corr.kind !== "idle" || planUnsafe(profileOf(s), planOf(s)) || !reviewDue(planOf(s), last, today)) return null;
   const later = () => { localStorage.setItem(WEEKLY_HIDDEN, String(today + 2)); setHiddenUntil(today + 2); };
   return (
     <section class="card">
@@ -84,11 +86,12 @@ function Today({ s, today, now, onOpenWorkouts }: { s: State; today: number; now
   }
   const b = forDay({ day: today, today, now, p, a, weightKg, eaten: eaten.kcal, healthDays: s.data.healthDays, workoutsByDay });
   const [info, setInfo] = useState(false);
+  const care = isPregnant(p) || (womanState(p) === "BREASTFEEDING" && b.goal === 0);
 
   return (
     <>
       <section class="card">
-        <DeficitGauge b={b} onInfo={() => setInfo(true)} />
+        {care ? <EnoughGauge b={b} onInfo={() => setInfo(true)} /> : <DeficitGauge b={b} onInfo={() => setInfo(true)} />}
         <div class="totals">
           <div>
             <div class="name">Сожжено</div>
@@ -110,6 +113,8 @@ function Today({ s, today, now, onOpenWorkouts }: { s: State; today: number; now
 
       {tw && <TodayWorkoutCard title={tw.title} details={tw.details} done={tw.done} onClick={onOpenWorkouts} />}
 
+      <CycleCard />
+
       {backupDue(s) && <BackupNudge />}
       <WeeklyNudge s={s} today={today} onOpen={onOpenWorkouts} />
 
@@ -121,12 +126,13 @@ function Today({ s, today, now, onOpenWorkouts }: { s: State; today: number; now
       <StepsCard s={s} />
 
       {info && (
-        <Window title={b.gain ? "Профицит" : "Дефицит"} onClose={() => setInfo(false)}>
-          <p>
+        <Window title={care ? "Энергия за день" : b.gain ? "Профицит" : "Дефицит"} onClose={() => setInfo(false)}>
+          {!care && <p>
             {b.gain
               ? "Профицит — сколько вы съели сверх того, что потратили. Для набора мышц нужен небольшой профицит каждый день."
               : "Дефицит — сколько калорий вы потратили сверх съеденного. Из него и складывается похудение: примерно 7 700 ккал на килограмм."}
-          </p>
+          </p>}
+          {extra(p).kcal > 0 && <p>{stateLabel(p)}: в расход и норму уже включены {extra(p).kcal} ккал для малыша. Старайтесь есть не меньше нормы.</p>}
           <p>
             Потрачено считается так: обмен веществ в покое с полуночи до этого часа, плюс движение и тренировки. На айфоне браслет не
             подключается: движение считается по шагам, если вы их записали (карточка «Шаги сегодня»), а обычный расход — по анкете.
@@ -159,7 +165,7 @@ function WaterCard({ s, today, norm }: { s: State; today: number; norm: number }
       <div class="bar"><i style={{ width: `${Math.min(1, ml / norm) * 100}%`, background: "var(--water)" }} /></div>
       <div class="row" style={{ marginTop: 16 }}>
         <button class="round" aria-label="Убрать стакан" onClick={() => removeLastGlass(today)} disabled={ml === 0}><Icons.Minus /></button>
-        <button class="round water" aria-label="Выпил стакан воды" onClick={() => addGlass(today)}><Icons.Plus /></button>
+        <button class="round water" aria-label={profileOf(s)?.sex === "FEMALE" ? "Выпила стакан воды" : "Выпил стакан воды"} onClick={() => addGlass(today)}><Icons.Plus /></button>
       </div>
     </section>
   );

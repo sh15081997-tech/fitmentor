@@ -294,3 +294,15 @@
 .week-due .grow b { display: block; }
 .week-due .grow small { color: var(--text2); }
 .wk-running { display: flex; flex-direction: column; gap: 12px; min-height: 55vh; }
+
+/* Drawn movements */
+.motion-tile { padding: 0; }
+.motion-tile .motion { width: 100%; height: 100%; }
+.viewer-motion { background: var(--fill); border-radius: 22px; margin: 4px 0 12px; overflow: hidden; }
+.viewer-motion .motion { width: 100%; height: auto; aspect-ratio: 1.45; }
+.zone-chips { display: flex; gap: 8px; overflow-x: auto; margin: 4px -20px 12px; padding: 2px 20px; scrollbar-width: none; }
+.zone-chips .chip { flex: none; white-space: nowrap; }
+.lib-note { margin: 0 4px 12px; }
+.tiles3.four { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 700px) { .tiles3.four { grid-template-columns: repeat(4, 1fr); } }
+.chips.doctor { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }

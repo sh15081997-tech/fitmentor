@@ -2,6 +2,7 @@
 // ExerciseLinker, ui/exercise/ExerciseVisuals.kt muscleOf / photoEntry, SessionScreen needsWeight, PlanCards workoutMuscles).
 import { useEffect, useState } from "preact/hooks";
 import type { PlanExercise, PlanPhase, WorkoutPlan } from "../model";
+import { WOMEN } from "./women";
 
 export type Muscle = "CHEST" | "BACK" | "LEGS" | "SHOULDERS" | "ARMS" | "ABS" | "CARDIO" | "STRETCH" | "FULLBODY";
 export const MUSCLES: Muscle[] = ["CHEST", "BACK", "LEGS", "SHOULDERS", "ARMS", "ABS", "CARDIO", "STRETCH", "FULLBODY"];
@@ -63,8 +64,8 @@ export class Catalog {
   /** Exact match after normalisation (case, «ё», punctuation), by English or Russian name. */
   byName(name: string): CatalogExercise | null { return this.names.get(normalize(name)) ?? null; }
   /** Compact list for AI prompts: "id: name (equipment)". */
-  promptList(): string {
-    return this.items.map((e) => `${e.id}: ${displayName(e)} (${(e.equipment?.[0] && EQUIPMENT_SHORT[e.equipment[0]]) || "body"})`).join("\n");
+  promptList(keep: (e: CatalogExercise) => boolean = (e) => e.id <= 1000): string {
+    return this.items.filter(keep).map((e) => `${e.id}: ${displayName(e)} (${(e.equipment?.[0] && EQUIPMENT_SHORT[e.equipment[0]]) || "body"})`).join("\n");
   }
 }
 
@@ -75,7 +76,7 @@ let loading: Promise<Catalog> | null = null;
 /** The list is a separate file, fetched the first time the workouts need it. */
 export function loadCatalog(): Promise<Catalog> {
   if (loaded) return Promise.resolve(loaded);
-  loading ??= import("./catalog.json?raw").then((m) => (loaded = new Catalog(JSON.parse(m.default)))).catch((e) => { loading = null; throw e; });
+  loading ??= import("./catalog.json?raw").then((m) => (loaded = new Catalog([...(JSON.parse(m.default) as CatalogExercise[]), ...WOMEN]))).catch((e) => { loading = null; throw e; });
   return loading;
 }
 

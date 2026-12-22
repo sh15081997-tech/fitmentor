@@ -149,6 +149,9 @@ export async function loadDemo() {
   const { achievementStats, unlockedIds } = await import("./calc/progress");
   const { progressInput } = await import("./ui/progress/input");
   await unlockAchievements(unlockedIds(achievementStats(progressInput(getState()))), !params.has("achv"));
+  // ?demo&woman=none|pregnant|feeding: a woman's profile; the plan is for her unless &oldplan.
+  const w = params.get("woman");
+  if (w) await demoWoman(w, params.has("oldplan"));
   // ?demo&nudge shows the weekly backup reminder.
   if (params.has("nudge")) {
     const { setKv } = await import("./db");
@@ -157,4 +160,30 @@ export async function loadDemo() {
   } else {
     await snoozeBackup(7);
   }
+}
+
+async function demoWoman(kind: string, oldPlan: boolean) {
+  const { localAnalysis } = await import("./calc/forecast");
+  const { planFor } = await import("./calc/women");
+  const { WOMEN } = await import("./workouts/women");
+  const { toPlan } = await import("./ui/workouts/Library");
+  const { profileOf, planOf, saveProfileQuiet, saveAnalysisQuiet, savePlan, setPref } = await import("./store");
+  const today = epochDay();
+  const s = getState();
+  const p: Profile = {
+    ...profileOf(s)!, name: "Мария", sex: "FEMALE", heightCm: 167, weightKg: 68, targetWeightKg: null, goal: "HEALTH", focusMuscles: ["GLUTES", "WAIST"],
+    ...(kind === "pregnant" ? { womanState: "PREGNANT", pregnancyStartDay: today - 22 * 7, prePregnancyKg: 62 } : {}),
+    ...(kind === "feeding" ? { womanState: "BREASTFEEDING", birthDay: today - 70, feeding: "FULL", cesarean: false } : {}),
+    ...(kind === "none" ? { goal: "LOSE_WEIGHT", targetWeightKg: 62 } : {}),
+  };
+  await saveProfileQuiet(p);
+  await saveAnalysisQuiet(localAnalysis(p));
+  if (kind !== "pregnant") await setPref("web_cycle", JSON.stringify({ days: [0, 1, 2, 3, 28, 29, 30, 31, 32, 56, 57].map((d) => today - 57 + d) }));
+  if (oldPlan) return;
+  const pick = (moves: string) => moves.split(" ").map((m) => toPlan(WOMEN.find((x) => x.move === m)!));
+  const plan = planOf(getState())!;
+  const days = ["squat_chair clam donkey kick_back birddog cat", "pushup_wall row_band chest_back plank_side_knee breathe_sit", "lunge_back hydrant seat_ball calf kegel_sit butterfly"];
+  const titles = ["Ягодицы и бёдра", "Руки, спина и осанка", "Ноги и тазовое дно"];
+  await savePlan({ ...plan, title: "Сила и самочувствие", madeFor: planFor(p), doctorOk: true,
+    phases: plan.phases.map((f) => ({ ...f, workouts: f.workouts.map((w, i) => ({ ...w, title: titles[i], exercises: pick(days[i]) })) })) });
 }

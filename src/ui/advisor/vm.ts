@@ -9,6 +9,7 @@ import { epochDay } from "../../dates";
 import { addAdvisorFavorite, analysisOf, deleteAdvisorFavorite, getState, profileOf } from "../../store";
 import { progressInput } from "../progress/input";
 import { womanRules } from "../../calc/women";
+import { aiCycle } from "../../ai/cycle";
 
 /** A chat message. [sent] is what went to the AI (quick buttons show a short label instead). */
 export interface AdvisorMsg { id: number; fromUser: boolean; text: string; sent: string; question: string }
@@ -108,7 +109,7 @@ class AdvisorVm {
       const digest = advisorDigest(profileOf(s), analysisOf(s), progressInput(s, epochDay()), r.period ?? this.period, 14, r.weeks);
       const text = await advisorAnswer({ provider, prefs: s.prefs }, digest, history, r.question, (soFar) => {
         if (gen === this.generation) { this.partial = soFar; this.emit(); }
-      }, womanRules(profileOf(s)));
+      }, womanRules(profileOf(s)) + aiCycle(s));
       if (gen !== this.generation) return;
       this.messages = [...this.messages, { id: this.nextId++, fromUser: false, text, sent: text, question: r.display }];
     } catch (e) {

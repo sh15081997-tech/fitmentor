@@ -185,7 +185,7 @@ export function parseAnalysis(text: string, local: ProfileAnalysis, profile: Pro
     carbsG: inR(int(ai.carbsG), 0, 900) ? int(ai.carbsG) : local.carbsG,
     waterMl: inR(int(ai.waterMl), 1000, 6000) ? int(ai.waterMl) : local.waterMl,
     weeklyWeightChangeKg: inR(ai.weeklyWeightChangeKg, -1.5, 1.0) ? ai.weeklyWeightChangeKg : local.weeklyWeightChangeKg,
-    byAi: true, womanKcal: extra(profile).kcal, womanWater: extra(profile).waterMl, pace: null, manual: false, forWeightKg: profile.weightKg,
+    byAi: true, womanKcal: extra(profile).kcal, womanWater: extra(profile).waterMl, womanProtein: extra(profile).proteinG, pace: null, manual: false, forWeightKg: profile.weightKg,
   };
   if (isPregnant(profile)) {
     // The AI may not take food away from a pregnant woman, nor add much.

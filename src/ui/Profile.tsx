@@ -6,7 +6,7 @@ import { getKey, masked, setKey } from "../ai/keys";
 import { parseProvider, TITLE } from "../ai/providers";
 import { localAnalysis } from "../calc/forecast";
 import * as Paces from "../calc/paces";
-import { stateLabel } from "../calc/women";
+import { isPregnant, stateLabel } from "../calc/women";
 import { dateOf, epochDay, shortDate } from "../dates";
 import type { ProfileAnalysis } from "../model";
 import { analysisOf, getState, profileOf, saveProfile, setPref, useAppState } from "../store";
@@ -17,6 +17,8 @@ import { Icons } from "./icons";
 import { Sheet, toast, Window } from "./kit";
 import { AnalysisRing, NormsView } from "./Norms";
 import { WomanSheet } from "./WomanForm";
+import { AppearanceSheet } from "./Appearance";
+import { CycleSheet, cycleRow } from "./Cycle";
 
 export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) {
   const s = useAppState();
@@ -28,6 +30,8 @@ export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) 
   const [norms, setNorms] = useState(false);
   const [ai, setAi] = useState(false);
   const [woman, setWoman] = useState(false);
+  const [cycle, setCycle] = useState(false);
+  const [look, setLook] = useState(false);
   const last = s.lastBackupAt ? shortDate(dateOf(epochDay(new Date(s.lastBackupAt)))) : null;
   const provider = s.prefs.ai_provider ? parseProvider(s.prefs.ai_provider) : null;
   const [savedKey, setSavedKey] = useState<string | null>(null);
@@ -61,6 +65,22 @@ export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) 
             <Icons.ChevronRight class="chev" />
           </button>
         )}
+        {p?.sex === "FEMALE" && !isPregnant(p) && (
+          <button class="list-row" onClick={() => setCycle(true)}>
+            <span class="ico"><Icons.Calendar /></span>
+            <span class="t">Календарь цикла<small>{cycleRow(s.prefs)}</small></span>
+            <Icons.ChevronRight class="chev" />
+          </button>
+        )}
+      </div>
+
+      <div class="section-title">Вид</div>
+      <div class="card list" style={{ padding: 0 }}>
+        <button class="list-row" onClick={() => setLook(true)}>
+          <span class="ico"><Icons.Palette /></span>
+          <span class="t">Оформление<small>Цвета, светлая или тёмная тема, размер текста</small></span>
+          <Icons.ChevronRight class="chev" />
+        </button>
       </div>
 
       <div class="section-title">Искусственный интеллект</div>
@@ -100,7 +120,7 @@ export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) 
         </button>
         <div class="list-row" style={{ cursor: "default" }}>
           <span class="ico"><Icons.Sparkle /></span>
-          <span class="t">Версия<small>веб 0.2 · данные совместимы с Android 1.19</small></span>
+          <span class="t">Версия<small>веб 0.3 · данные совместимы с Android 1.19</small></span>
         </div>
       </div>
 
@@ -116,6 +136,8 @@ export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) 
       )}
       {norms && p && <NormsScreen onClose={() => setNorms(false)} />}
       {woman && p && <WomanSheet onClose={() => setWoman(false)} />}
+      {cycle && <CycleSheet onClose={() => setCycle(false)} />}
+      {look && <AppearanceSheet onClose={() => setLook(false)} />}
       {ai && <AiScreen onClose={() => setAi(false)} />}
     </div>
   );
@@ -151,7 +173,7 @@ function NormsScreen({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Sheet title="Мои нормы" sub="Сдвиньте темп — калории и срок пересчитаются сразу" onClose={onClose}>
+    <Sheet title="Мои нормы" sub={Paces.hasPaces(p) ? "Сдвиньте темп — калории и срок пересчитаются сразу" : "Сколько есть и пить каждый день"} onClose={onClose}>
       {busy ? <AnalysisRing progress={0.5} /> : saved ? <NormsView a={saved} p={p} onRate={setRate} /> : <p class="note">Нормы ещё не рассчитаны.</p>}
       {err && <Errors list={[err]} />}
       {!busy && (

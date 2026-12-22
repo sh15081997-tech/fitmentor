@@ -9,7 +9,8 @@ import { analysisOf, eatenFor, profileOf, useAppState, waterFor, type State } fr
 import { baseAnalysis, glasses } from "../../calc/nutrition";
 import { spent } from "../../calc/balance";
 import { balanceOf } from "../dayBalance";
-import { DeficitGauge } from "../Gauge";
+import { isPregnant } from "../../calc/women";
+import { DeficitGauge, EnoughGauge } from "../Gauge";
 import { AI_QUICKS } from "../../ai/advisor";
 import { AskAiChips } from "../advisor/Advisor";
 import { Icons } from "../icons";
@@ -66,7 +67,7 @@ export function Diary({ vm }: { vm: FoodVm }) {
       <WeekStrip vm={vm} s={s} today={today} norm={a?.dailyCalories ?? 0} />
 
       <section class="card">
-        {b && <DeficitGauge b={b} onInfo={() => setInfo(true)} />}
+        {b && p && isPregnant(p) ? <EnoughGauge b={b} onInfo={() => setInfo(true)} /> : b && <DeficitGauge b={b} onInfo={() => setInfo(true)} />}
         {b && (
           <div class="totals">
             <div><div class="name">Сожжено</div><div class="num">{int(spent(b))} <span class="of">из {int(b.expectedSpend)}</span></div></div>
@@ -228,7 +229,7 @@ export function WaterPanel({ ml, norm, onAdd, onRemove }: { ml: number; norm: nu
           <div class="big" style={{ marginTop: 8 }}>{liters(ml).replace(" л", "")} <span class="of">из {liters(norm)}</span></div>
         </div>
         <button class="round" aria-label="Убрать стакан" disabled={n === 0} onClick={onRemove}><Icons.Minus /></button>
-        <button class="round water" aria-label="Выпил стакан 250 мл" onClick={onAdd}><Icons.Plus /></button>
+        <button class="round water" aria-label="Добавить стакан 250 мл" onClick={onAdd}><Icons.Plus /></button>
       </div>
       <div class="glasses">
         {Array.from({ length: Math.max(total, n) }, (_, i) => <i class={i < n ? "on" : ""} />)}

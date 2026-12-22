@@ -3,7 +3,7 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import { makeBackup, readBackup } from "./backup";
 import { minCalories } from "./calc/nutrition";
 import { formula } from "./calc/paces";
-import { extra, formulaWeight, stateLabel } from "./calc/women";
+import { extra, stateLabel } from "./calc/women";
 import { epochDay } from "./dates";
 import * as db from "./db";
 import type { TableName, Tables } from "./db";
@@ -239,10 +239,10 @@ export async function refreshWomanNorms(): Promise<string | null> {
   const dKcal = e.kcal - (Number(a.womanKcal) || 0), dWater = e.waterMl - (Number(a.womanWater) || 0);
   if (dKcal === 0 && dWater === 0) return null;
   const dailyCalories = Math.max(minCalories(p), a.dailyCalories + dKcal);
-  const proteinG = e.kcal > 0 ? Math.max(a.proteinG, Math.round(formulaWeight(p) + e.proteinG)) : a.proteinG;
+  const proteinG = Math.max(40, a.proteinG + e.proteinG - (Number(a.womanProtein) || 0));
   await saveAnalysisQuiet({
     ...a, dailyCalories, proteinG, carbsG: Math.max(0, Math.round((dailyCalories - proteinG * 4 - a.fatG * 9) / 4)), waterMl: a.waterMl + dWater,
-    womanKcal: e.kcal, womanWater: e.waterMl, paces: formula(p),
+    womanKcal: e.kcal, womanWater: e.waterMl, womanProtein: e.proteinG, paces: formula(p),
   });
   return `${stateLabel(p) || "Период изменился"}: новая норма — ${dailyCalories} ккал`;
 }

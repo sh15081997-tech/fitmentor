@@ -10,7 +10,9 @@ import {
 } from "../../workouts/schedule";
 import { Icons } from "../icons";
 import { Window } from "../kit";
-import { BodyFigure, ExercisePhoto, ExerciseViewer, PlanExerciseVisual, ProgressRing } from "./Visuals";
+import { MotionFigure } from "../../motion/MotionFigure";
+import { moveFor } from "../../workouts/safety";
+import { BodyFigure, ExercisePhoto, ExerciseViewer, PlanExerciseVisual, ProgressRing, isWoman } from "./Visuals";
 import { useWvm } from "./vm";
 
 /** Redraws every [ms] while [on]. */
@@ -180,6 +182,7 @@ function ExerciseStep({ a, w, ei, cat }: { a: ActiveWorkout; w: PlanWorkout; ei:
   const now = useNow(running);
   if (!e) return <Footer main="Дальше" onMain={vm.nextStep} second={[["Назад", vm.stepBack]]} />;
   const entry = photoEntry(e, cat);
+  const move = moveFor(e, cat);
   const m = muscleOf(e, cat);
   const left = running ? Math.max(0, vm.setEndsAt! - now) : paused ? vm.setPausedLeft! : t.seconds * 1000;
 
@@ -200,7 +203,7 @@ function ExerciseStep({ a, w, ei, cat }: { a: ActiveWorkout; w: PlanWorkout; ei:
     <>
       <div class="sess-body">
         <div class="sess-visual">
-          {entry ? <ExercisePhoto entry={entry} /> : <BodyFigure muscles={[m]} />}
+          {move ? <MotionFigure move={move} woman={isWoman()} animate aspect={1.6} label={e.name} /> : entry ? <ExercisePhoto entry={entry} /> : <BodyFigure muscles={[m]} />}
           <button class="round small info-btn" aria-label="Как выполнять" onClick={() => setViewer(true)}><Icons.Info /></button>
         </div>
         <h2 class="sess-name">{e.name}</h2>

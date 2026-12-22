@@ -1,0 +1,22 @@
+// marks days, lightens a workout, checks everything is kept after a reload
+import puppeteer from "puppeteer-core";
+const out=process.argv[2];const b=await puppeteer.launch({executablePath:"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",headless:true});
+const p=await b.newPage();const errs=[];p.on("pageerror",e=>errs.push(String(e)));await p.setViewport({width:390,height:844,deviceScaleFactor:1.5});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const click=async(t)=>{const ok=await p.evaluate(t=>{const e=[...document.querySelectorAll("button")].filter(x=>(x.innerText+" "+(x.ariaLabel??"")).includes(t)).pop();e?.click();return !!e},t);if(!ok)console.log("NO BUTTON",t);await sleep(500)};
+const has=t=>p.evaluate(t=>document.body.innerText.includes(t),t);
+await p.goto("http://localhost:5181/?demo&woman=none#home",{waitUntil:"networkidle0"});await sleep(700);
+await click("Облегчить тренировку");
+console.log("light text:",await has("Сегодня лёгкий вариант"),"button gone:",!(await has("Облегчить тренировку")));
+await p.goto("http://localhost:5181/?x#home",{waitUntil:"networkidle0"});await sleep(700);
+console.log("after reload:",await has("Сегодня лёгкий вариант"));
+await click("Начать");await click("Начать");await sleep(500);console.log("2 sets:",await has("2 × 12"));
+console.log(await p.evaluate(()=>document.body.innerText.match(/\d × \d+[^\n]*/g)?.join(" ; ")));await p.screenshot({path:out+"/light.png"});
+await p.goto("http://localhost:5181/#profile",{waitUntil:"networkidle0"});await sleep(500);
+await click("Оформление");await click("Лаванда");await click("Тёмная");
+console.log("palette:",await p.evaluate(()=>document.documentElement.dataset.palette+" "+document.documentElement.dataset.theme+" "+document.querySelector('meta[name=theme-color]').content));
+await p.screenshot({path:out+"/lav-dark.png"});
+await p.goto("http://localhost:5181/#home",{waitUntil:"networkidle0"});await p.reload({waitUntil:"networkidle0"});await sleep(700);
+console.log("kept:",await p.evaluate(()=>document.documentElement.dataset.palette+" "+document.documentElement.dataset.theme));
+await p.screenshot({path:out+"/lav-home.png"});
+console.log("errors:",errs.join("|")||"none");await b.close();

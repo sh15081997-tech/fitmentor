@@ -6,6 +6,7 @@ import { generatePlan } from "../../ai/plan";
 import { AiError } from "../../ai/client";
 import { parseProvider } from "../../ai/providers";
 import { weeksOf } from "../../calc/paces";
+import { planFor, planUnsafe, planWeeks } from "../../calc/women";
 import { epochDay } from "../../dates";
 import * as db from "../../db";
 import type { PlanExercise, PlanWorkout, SetResult, WorkoutPlan, WorkoutResult } from "../../model";
@@ -26,6 +27,7 @@ export type Route =
   | { name: "session" }
   | { name: "history" }
   | { name: "weekly" }
+  | { name: "library" }
   | { name: "celebrate" };
 
 export type CorrectionState =
@@ -79,7 +81,7 @@ class WorkoutsVm {
 
   // ---------------------------------------------------------------- plan
 
-  async generate(days: number[], wishes: string, focus: string[] | null) {
+  async generate(days: number[], wishes: string, focus: string[] | null, doctorOk = false) {
     if (this.gen.kind === "running") return;
     const s = getState();
     const p0 = profileOf(s);
@@ -91,13 +93,14 @@ class WorkoutsVm {
     this.go({ name: "overview" });
     try {
       if (!provider) throw new AiError("ИИ не подключён. Добавьте ключ в разделе «Профиль → ИИ».");
-      const totalWeeks = weeksOf(p);
+      if (planFor(p) !== "NONE" && !doctorOk) throw new AiError("Сначала спросите врача, можно ли вам сейчас тренироваться.");
+      const totalWeeks = planWeeks(p, weeksOf(p));
       const catalog = await loadCatalog();
       const plan = await generatePlan({ provider, prefs: getState().prefs }, p, analysisOf(getState()), days, wishes, totalWeeks, catalog, (chars) => {
         if (this.gen.kind === "running") { this.gen = { ...this.gen, chars }; this.emit(); }
       });
       await savePlan({
-        ...plan, startEpochDay: mondayOf(epochDay()), trainingDays: [...days].sort((a, b) => a - b), createdAt: Date.now(),
+        ...plan, doctorOk, startEpochDay: mondayOf(epochDay()), trainingDays: [...days].sort((a, b) => a - b), createdAt: Date.now(),
         profileUpdatedAt: profileOf(getState())?.updatedAt ?? p.updatedAt,
       });
       this.gen = { kind: "idle" };
@@ -130,6 +133,7 @@ class WorkoutsVm {
       if (!profile) throw new AiError("Сначала заполните анкету.");
       const plan = planOf(s);
       if (!plan) throw new AiError("Сначала создайте план тренировок.");
+      if (planUnsafe(profile, plan)) throw new AiError("Прежний план сейчас не подходит. Сначала составьте новый.");
       if (!provider) throw new AiError("ИИ не подключён. Добавьте ключ в разделе «Профиль → ИИ».");
       const today = epochDay();
       const { week, targetIndex } = correctionTarget(plan, today);

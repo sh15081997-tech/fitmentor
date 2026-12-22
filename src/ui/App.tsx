@@ -1,11 +1,12 @@
 import { useEffect, useState } from "preact/hooks";
-import { appearanceOf, hasData, refreshWomanNorms, useAppState } from "../store";
+import { hasData, refreshWomanNorms, useAppState } from "../store";
 import { AdvisorScreens } from "./advisor/Advisor";
 import { useAvm } from "./advisor/vm";
 import { FoodTab } from "./food/FoodTab";
 import { Home } from "./Home";
 import { Icons } from "./icons";
 import { toast, ToastHost } from "./kit";
+import { ACCENTS, PALETTES, lookOf } from "./look";
 import { Onboarding } from "./Onboarding";
 import { ProfileScreen } from "./Profile";
 import { NewAchievementsDialog, useAchievementUnlocker } from "./progress/Achievements";
@@ -22,11 +23,6 @@ const TABS: { id: Tab; label: string; Icon: (p: any) => any }[] = [
   { id: "progress", label: "Прогресс", Icon: Icons.Progress },
   { id: "profile", label: "Профиль", Icon: Icons.Profile },
 ];
-
-const ACCENTS: Record<string, [string, string]> = {
-  GREEN: ["#0B6B55", "#7ADCBD"], MINT: ["#0A6673", "#7CD5E2"], BLUE: ["#1C58B0", "#9CC4FF"], INDIGO: ["#4A4CB8", "#B9BCFF"],
-  PURPLE: ["#7A3FA6", "#DAB4F5"], PINK: ["#A8285C", "#FFAFC8"], ORANGE: ["#8F4708", "#FFC08A"], RED: ["#A62D24", "#FFB3AB"],
-};
 
 function useSystemDark() {
   const q = window.matchMedia?.("(prefers-color-scheme: dark)");
@@ -45,21 +41,22 @@ export function App() {
   const avm = useAvm();
   useAchievementUnlocker(s);
   const [tab, setTab] = useState<Tab>(() => (location.hash.slice(1) as Tab) || "home");
-  const look = appearanceOf(s);
+  const { look, palette, accent } = lookOf(s);
   const systemDark = useSystemDark();
   const dark = look.theme === "DARK" || (look.theme === "AUTO" && systemDark);
 
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = dark ? "dark" : "light";
+    root.dataset.palette = palette;
     root.dataset.text = look.textSize;
     root.dataset.simple = String(look.simpleGraphics);
-    const [light, night] = ACCENTS[look.accent] ?? ACCENTS.GREEN;
+    const [light, night] = ACCENTS[accent];
     const a = dark ? night : light;
     root.style.setProperty("--accent", a);
     root.style.setProperty("--accent-soft", a + "1F");
-    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#10211F" : "#E5EFEC"));
-  }, [dark, look.accent, look.textSize, look.simpleGraphics]);
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", PALETTES.find((x) => x.id === palette)!.bg[dark ? 1 : 0]));
+  }, [dark, palette, accent, look.textSize, look.simpleGraphics]);
 
   const go = (t: Tab) => {
     setTab(t);

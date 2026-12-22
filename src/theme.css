@@ -36,6 +36,7 @@
   --heart: #A5375B;
   --body: #C3D2CC;
   --body-muscle: #AFC1BA;
+  --body-hair: #7F968D;
   --knob: #FFFDF8;
   --rim-top: rgba(255, 255, 255, 0.95);
   --rim: rgba(16, 50, 42, 0.08);
@@ -84,6 +85,7 @@
   --heart: #F5A3BB;
   --body: #3C514B;
   --body-muscle: #52695F;
+  --body-hair: #8AA399;
   --rim-top: rgba(230, 255, 246, 0.22);
   --rim: rgba(225, 255, 245, 0.07);
   --shadow: 0 16px 26px -12px rgba(0, 0, 0, 0.5);
@@ -94,6 +96,58 @@
     radial-gradient(70% 45% at 0% 75%, rgba(45, 70, 110, 0.35) 0, rgba(45, 70, 110, 0) 100%),
     radial-gradient(60% 40% at 100% 100%, rgba(50, 95, 70, 0.35) 0, rgba(50, 95, 70, 0) 100%);
   color-scheme: dark;
+}
+
+/* «Пудровая» and «Лаванда»: the same glass over another air */
+:root[data-palette="ROSE"] {
+  --bg: #F6EAEC; --window: #F8EFF0;
+  --fill: rgba(74, 24, 40, 0.06); --separator: rgba(74, 24, 40, 0.11); --track: rgba(74, 24, 40, 0.12);
+  --text: #2B151C; --text2: #654850; --text3: #6E5059;
+  --body: #DEC9CE; --body-muscle: #CFB4BB; --body-hair: #9C7680;
+  --rim: rgba(74, 24, 40, 0.08); --scrim: rgba(38, 12, 20, 0.28);
+  --shadow: 0 8px 16px -6px rgba(82, 28, 44, 0.12), 0 22px 34px -18px rgba(82, 28, 44, 0.17);
+  --air:
+    radial-gradient(70% 45% at 10% 0%, rgba(255, 255, 255, 0.8) 0, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(60% 40% at 100% 18%, rgba(245, 190, 200, 0.5) 0, rgba(245, 190, 200, 0) 100%),
+    radial-gradient(70% 45% at 0% 70%, rgba(222, 200, 235, 0.5) 0, rgba(222, 200, 235, 0) 100%),
+    radial-gradient(60% 40% at 100% 100%, rgba(252, 218, 196, 0.6) 0, rgba(252, 218, 196, 0) 100%);
+}
+:root[data-palette="ROSE"][data-theme="dark"] {
+  --bg: #24171C; --card: rgba(255, 224, 233, 0.08); --strong: rgba(52, 34, 41, 0.88); --window: #2C1D23;
+  --fill: rgba(255, 228, 236, 0.09); --separator: rgba(255, 228, 236, 0.13); --track: rgba(255, 228, 236, 0.16);
+  --text: #FAF0F2; --text2: #E0CDD3; --text3: #D2BCC3;
+  --body: #5B434B; --body-muscle: #765964; --body-hair: #A98A94; --rim-top: rgba(255, 230, 238, 0.2); --rim: rgba(255, 228, 236, 0.07); --scrim: rgba(14, 6, 9, 0.58);
+  --shadow: 0 16px 26px -12px rgba(0, 0, 0, 0.5);
+  --air:
+    radial-gradient(70% 45% at 10% 0%, rgba(130, 65, 88, 0.35) 0, rgba(130, 65, 88, 0) 100%),
+    radial-gradient(60% 40% at 100% 18%, rgba(105, 60, 110, 0.35) 0, rgba(105, 60, 110, 0) 100%),
+    radial-gradient(70% 45% at 0% 75%, rgba(75, 55, 105, 0.35) 0, rgba(75, 55, 105, 0) 100%),
+    radial-gradient(60% 40% at 100% 100%, rgba(120, 72, 56, 0.35) 0, rgba(120, 72, 56, 0) 100%);
+}
+:root[data-palette="LAVENDER"] {
+  --bg: #EDEAF5; --window: #F1EEF8;
+  --fill: rgba(44, 28, 80, 0.06); --separator: rgba(44, 28, 80, 0.11); --track: rgba(44, 28, 80, 0.12);
+  --text: #1E1730; --text2: #524A68; --text3: #5C5372;
+  --body: #CEC8DE; --body-muscle: #B9B1CF; --body-hair: #857A9E;
+  --rim: rgba(44, 28, 80, 0.08); --scrim: rgba(20, 12, 38, 0.28);
+  --shadow: 0 8px 16px -6px rgba(48, 32, 88, 0.12), 0 22px 34px -18px rgba(48, 32, 88, 0.17);
+  --air:
+    radial-gradient(70% 45% at 10% 0%, rgba(255, 255, 255, 0.78) 0, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(60% 40% at 100% 18%, rgba(196, 184, 240, 0.5) 0, rgba(196, 184, 240, 0) 100%),
+    radial-gradient(70% 45% at 0% 70%, rgba(180, 208, 240, 0.5) 0, rgba(180, 208, 240, 0) 100%),
+    radial-gradient(60% 40% at 100% 100%, rgba(240, 206, 226, 0.55) 0, rgba(240, 206, 226, 0) 100%);
+}
+:root[data-palette="LAVENDER"][data-theme="dark"] {
+  --bg: #1B1826; --card: rgba(230, 224, 255, 0.08); --strong: rgba(42, 37, 58, 0.88); --window: #221E30;
+  --fill: rgba(234, 228, 255, 0.09); --separator: rgba(234, 228, 255, 0.13); --track: rgba(234, 228, 255, 0.16);
+  --text: #F3F0FA; --text2: #D3CDE2; --text3: #C4BDD6;
+  --body: #4B455F; --body-muscle: #655D7E; --body-hair: #978EB2; --rim-top: rgba(236, 230, 255, 0.2); --rim: rgba(234, 228, 255, 0.07); --scrim: rgba(8, 6, 16, 0.58);
+  --shadow: 0 16px 26px -12px rgba(0, 0, 0, 0.5);
+  --air:
+    radial-gradient(70% 45% at 10% 0%, rgba(84, 68, 140, 0.36) 0, rgba(84, 68, 140, 0) 100%),
+    radial-gradient(60% 40% at 100% 18%, rgba(56, 80, 140, 0.35) 0, rgba(56, 80, 140, 0) 100%),
+    radial-gradient(70% 45% at 0% 75%, rgba(100, 58, 110, 0.32) 0, rgba(100, 58, 110, 0) 100%),
+    radial-gradient(60% 40% at 100% 100%, rgba(60, 60, 120, 0.35) 0, rgba(60, 60, 120, 0) 100%);
 }
 
 :root[data-text="LARGE"] { font-size: 18.5px; }

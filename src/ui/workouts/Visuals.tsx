@@ -7,7 +7,14 @@ import {
   MUSCLE_LABEL, imageUrl, muscleOf, muscleShort, onBack, photoEntry, type Catalog, type CatalogExercise, type Muscle,
 } from "../../workouts/catalog";
 import { target } from "../../workouts/schedule";
+import { MotionFigure } from "../../motion/MotionFigure";
+import { WOMAN_ZONES } from "../../options";
+import { getState, profileOf } from "../../store";
+import { moveFor, unsuitable } from "../../workouts/safety";
+import { zoneName, zoneOf } from "../../workouts/zones";
+import { Icons } from "../icons";
 import { Window } from "../kit";
+import { BACK_W, FRONT_W, REGION_W, ZONE_BACK } from "./woman-figure";
 
 // ---------------------------------------------------------------- body figure (a 100 × 220 box per side)
 
@@ -44,14 +51,35 @@ const BACK: Part[] = [
   part("LEGS", "M57.500 151C61 148 65.500 149 67 153C68 162 66.500 172 63 180C59.500 173 57 162 57.500 151Z"),
 ];
 
-const lit = (g: Muscle | null, on: Muscle[]) => g != null && (on.includes(g) || on.includes("FULLBODY") || (on.includes("CARDIO") && g === "LEGS"));
+/** Women see their own figure and zones. */
+export const isWoman = () => profileOf(getState())?.sex === "FEMALE";
+export const backSide = (m: string) => (isWoman() ? ZONE_BACK.has(m) : onBack(m as Muscle));
+
+const lit = (g: Muscle | null, on: string[]) => g != null && (on.includes(g) || on.includes("FULLBODY") || (on.includes("CARDIO") && g === "LEGS"));
 
 /** Part of the body to zoom into for one group: x, y, w, h in the 100 × 220 box. */
 const REGION: Partial<Record<Muscle, [number, number, number, number]>> = {
   CHEST: [22, 28, 56, 42], ABS: [26, 48, 48, 56], SHOULDERS: [12, 24, 76, 44], ARMS: [8, 36, 84, 82], BACK: [18, 26, 64, 64], LEGS: [20, 90, 60, 112],
 };
 
-function Side({ parts, on, dx = 0 }: { parts: Part[]; on: Muscle[]; dx?: number }) {
+function Side({ back, on, dx = 0 }: { back: boolean; on: string[]; dx?: number }) {
+  if (isWoman()) {
+    const all = on.includes("FULLBODY"), legs = on.includes("CARDIO");
+    return (
+      <g transform={dx ? `translate(${dx} 0)` : undefined}>
+        {(back ? BACK_W : FRONT_W).map((q) => {
+          const fill = q.hair ? "var(--body-hair)" : !q.tags.length ? "var(--body)" : all || (legs && q.tags.includes("LEGS")) || q.tags.some((t) => on.includes(t)) ? "var(--accent)" : "var(--body-muscle)";
+          return (
+            <>
+              <path d={q.d} fill={fill} />
+              {q.mirrored && <path d={q.d} fill={fill} transform="translate(100 0) scale(-1 1)" />}
+            </>
+          );
+        })}
+      </g>
+    );
+  }
+  const parts = back ? BACK : FRONT;
   return (
     <g transform={dx ? `translate(${dx} 0)` : undefined}>
       {parts.map((p) => {
@@ -72,9 +100,9 @@ function Side({ parts, on, dx = 0 }: { parts: Part[]; on: Muscle[]; dx?: number 
  * (one side) for a tile of the given width/height ratio.
  */
 export function BodyFigure({ muscles, front = true, back = true, focus, aspect = 1, class: cls, style }: {
-  muscles: Muscle[]; front?: boolean; back?: boolean; focus?: Muscle; aspect?: number; class?: string; style?: Record<string, string | number>;
+  muscles: string[]; front?: boolean; back?: boolean; focus?: string; aspect?: number; class?: string; style?: Record<string, string | number>;
 }) {
-  const r = focus ? REGION[focus] : undefined;
+  const r = focus ? (isWoman() ? REGION_W[focus] : REGION[focus as Muscle]) : undefined;
   if (focus && r) {
     // One side, scaled so the group's region fills the tile.
     const k = Math.min(aspect / r[2], 1 / r[3]) * 0.92;
@@ -82,23 +110,23 @@ export function BodyFigure({ muscles, front = true, back = true, focus, aspect =
     const cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2;
     return (
       <svg class={cls} style={style} viewBox={`${cx - w / 2} ${cy - h / 2} ${w} ${h}`} aria-hidden="true">
-        <Side parts={onBack(focus) ? BACK : FRONT} on={muscles} />
+        <Side back={backSide(focus)} on={muscles} />
       </svg>
     );
   }
-  const sides = [front ? FRONT : null, back ? BACK : null].filter(Boolean) as Part[][];
+  const sides = [front ? false : null, back ? true : null].filter((v) => v != null) as boolean[];
   return (
     <svg class={cls} style={style} viewBox={`0 0 ${100 * sides.length} 220`} aria-hidden="true">
-      {sides.map((s, i) => <Side parts={s} on={muscles} dx={i * 100} />)}
+      {sides.map((s, i) => <Side back={s} on={muscles} dx={i * 100} />)}
     </svg>
   );
 }
 
 /** Square tile with one side of the figure — for «Целевые мышцы» and exercises without a drawing. */
-export function MuscleTile({ group, size }: { group: Muscle; size: number }) {
+export function MuscleTile({ group, size }: { group: string; size: number }) {
   return (
     <span class="mtile" style={{ width: size, height: size }}>
-      <BodyFigure muscles={[group]} front={!onBack(group)} back={onBack(group)} focus={group} />
+      <BodyFigure muscles={[group]} front={!backSide(group)} back={backSide(group)} focus={group} />
     </span>
   );
 }
@@ -109,12 +137,12 @@ const FOCUS_GROUPS: Muscle[] = ["FULLBODY", "SHOULDERS", "ABS", "ARMS", "CHEST",
 export function FocusMusclesGrid({ selected, onChange }: { selected: string[]; onChange: (v: string[]) => void }) {
   return (
     <div class="focus-grid">
-      {FOCUS_GROUPS.map((g) => {
+      {(isWoman() ? WOMAN_ZONES.map((z) => z.id) : FOCUS_GROUPS).map((g) => {
         const on = selected.includes(g);
         return (
           <button class={`focus-tile${on ? " on" : ""}`} aria-pressed={on} onClick={() => onChange(on ? selected.filter((x) => x !== g) : [...selected, g])}>
-            <BodyFigure muscles={[g]} front={!onBack(g)} back={onBack(g)} focus={g === "FULLBODY" ? undefined : g} aspect={1 / 0.9} />
-            <span>{muscleShort(g)}</span>
+            <BodyFigure muscles={[g]} front={!backSide(g)} back={backSide(g)} focus={g === "FULLBODY" ? undefined : g} aspect={1 / 0.9} />
+            <span>{isWoman() ? zoneName(g) : muscleShort(g as Muscle)}</span>
           </button>
         );
       })}
@@ -150,6 +178,8 @@ export function ExercisePhoto({ entry, animate = true, class: cls, style }: {
 
 /** Square tile for a plan exercise: the drawing, or the muscle figure when there is none. */
 export function PlanExerciseVisual({ e, cat, size, animate = false }: { e: PlanExercise; cat: Catalog; size: number; animate?: boolean }) {
+  const move = moveFor(e, cat);
+  if (move) return <span class="mtile motion-tile" style={{ width: size, height: size }}><MotionFigure move={move} woman={isWoman()} animate={animate} /></span>;
   const entry = photoEntry(e, cat);
   if (entry) return <ExercisePhoto entry={entry} animate={animate} style={{ width: size, height: size, borderRadius: size * 0.2 }} />;
   return <MuscleTile group={muscleOf(e, cat)} size={size} />;
@@ -159,16 +189,23 @@ export function PlanExerciseVisual({ e, cat, size, animate = false }: { e: PlanE
 export function ExerciseViewer({ e, cat, onClose }: { e: PlanExercise; cat: Catalog; onClose: () => void }) {
   const entry = photoEntry(e, cat);
   const m = muscleOf(e, cat);
+  const move = moveFor(e, cat);
+  const zone = isWoman() ? zoneOf(e, cat) : null;
+  const bad = unsuitable(profileOf(getState()), e, cat);
   return (
     <Window title={e.name} onClose={onClose}>
-      {entry ? <ExercisePhoto entry={entry} class="viewer-photo" /> : <BodyFigure muscles={[m]} class="viewer-figure" />}
-      <div class="accent-label">{MUSCLE_LABEL[m]}</div>
+      {move ? <div class="viewer-motion"><MotionFigure move={move} woman={isWoman()} animate aspect={1.45} label={`Как выполнять: ${e.name}`} /></div>
+        : entry ? <ExercisePhoto entry={entry} class="viewer-photo" /> : <BodyFigure muscles={[m]} class="viewer-figure" />}
+      <div class="accent-label">{zone && zone !== "FULLBODY" ? zoneName(zone) : MUSCLE_LABEL[m]}</div>
+      {bad && <div class="check warn"><Icons.Info />Сейчас это упражнение вам не подходит. Замените его другим.</div>}
       <div class="panel">
         <b>{target(e)}</b>
         {e.technique && <p class="body-text">{e.technique}</p>}
         {e.notes && <p class="body-text">Совет: {e.notes}</p>}
       </div>
-      {entry && <p class="small muted center">Рисунок: Everkinetic, лицензия CC BY-SA 4.0</p>}
+      {move && <p class="small muted center">Цветом выделены мышцы, которые работают. Рисунок показывает движение, глубину и вес подбирайте по самочувствию.</p>}
+      {entry && move && <ExercisePhoto entry={entry} class="viewer-photo" />}
+      {entry && <p class="small muted center">{move ? "Подробный рисунок" : "Рисунок"}: Everkinetic, лицензия CC BY-SA 4.0</p>}
     </Window>
   );
 }
