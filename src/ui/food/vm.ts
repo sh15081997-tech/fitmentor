@@ -5,6 +5,7 @@ import * as foodAi from "../../ai/food";
 import type { LabelReading, NutritionReview } from "../../ai/food";
 import { parseProvider } from "../../ai/providers";
 import { baseAnalysis } from "../../calc/nutrition";
+import { stateLabel } from "../../calc/women";
 import { dateOf, epochDay, shortDate } from "../../dates";
 import {
   type DraftItem, type FoodItem, type FoodLibrary, type FoodSpec, type FoodUnit, type Ingredient, type Meal, type PortionState, type RecipeData,
@@ -137,7 +138,11 @@ export class FoodVm {
     this.changed();
   }
 
-  setMode(m: AddMode) {
+  /** Opened by «Голосом»: the text box explains the keyboard's microphone. */
+  dictate = false;
+
+  setMode(m: AddMode, dictate = false) {
+    this.dictate = dictate;
     this.mode = m;
     this.ai = { kind: "idle" };
     window.scrollTo({ top: 0 });
@@ -522,6 +527,7 @@ export function reviewContext(days: number, now = new Date()): string {
   if (p) {
     L.push(`Профиль: ${labelOf(SEX, p.sex).toLowerCase()}, ${p.age} лет, ${p.heightCm} см, ${fmt1(p.weightKg)} кг; цель — ${labelOf(GOALS, p.goal).toLowerCase()}` +
       (p.targetWeightKg != null ? ` до ${fmt1(p.targetWeightKg)} кг` : "") + `; питание: ${labelOf(DIET_TYPE, p.dietType).toLowerCase()}, ${p.mealsPerDay} приёма в день.`);
+    if (stateLabel(p)) L.push(`Особое состояние: ${stateLabel(p)}. Дефицит калорий и диеты не предлагай; напомни о продуктах, которых сейчас лучше избегать, если они есть в записях.`);
     if (p.allergies.trim()) L.push(`Аллергии: ${p.allergies}.`);
     if (p.dislikedFoods.trim()) L.push(`Не ест: ${p.dislikedFoods}.`);
   }

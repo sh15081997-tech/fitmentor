@@ -5,9 +5,11 @@ import { baseWithoutWorkouts, restDayKcal, sessionKcal, trainingDayKcal } from "
 import { plusWeeks, type WeightForecast } from "../calc/forecast";
 import { bmiCategory, glasses } from "../calc/nutrition";
 import * as Paces from "../calc/paces";
+import { isPregnant } from "../calc/women";
 import type { Goal, Profile, ProfileAnalysis } from "../model";
 import { kg2, Opt, ru1 } from "./controls";
 import { Icons } from "./icons";
+import { WomanNorms } from "./WomanForm";
 
 const th = (n: number) => Math.round(n).toLocaleString("ru-RU");
 
@@ -241,14 +243,15 @@ export function NormsView({ a, p, onRate }: { a: ProfileAnalysis; p: Profile; on
           <div class="q">Нормы на день</div>
         </>
       )}
+      <WomanNorms p={p} />
       <div class="norms">
         <Norm icon={<Icons.Flame />} color="var(--kcal)" title="Калории" value={String(a.dailyCalories)} unit="ккал в день" />
         <Norm icon={<Icons.Drop />} color="var(--water)" title="Вода" value={`${kg2(a.waterMl / 1000)} л`} unit={`${glasses(a.waterMl)} стаканов`} />
         <Norm third color="var(--protein)" title="Белки" value={String(a.proteinG)} unit="г" />
         <Norm third color="var(--fat)" title="Жиры" value={String(a.fatG)} unit="г" />
         <Norm third color="var(--carbs)" title="Углеводы" value={String(a.carbsG)} unit="г" />
-        <Norm icon={<Icons.Profile />} color="var(--accent)" title="ИМТ" value={String(a.bmi).replace(".", ",")} unit={bmiCategory(a.bmi)} />
-        <Norm icon={<Icons.Scale />} color="var(--accent)" title="Темп" value={(change > 0 ? "+" : "") + String(change).replace(".", ",")} unit="кг в неделю" />
+        <Norm icon={<Icons.Profile />} color="var(--accent)" title={isPregnant(p) ? "ИМТ до беременности" : "ИМТ"} value={String(a.bmi).replace(".", ",")} unit={bmiCategory(a.bmi)} />
+        {!isPregnant(p) && <Norm icon={<Icons.Scale />} color="var(--accent)" title="Темп" value={(change > 0 ? "+" : "") + String(change).replace(".", ",")} unit="кг в неделю" />}
       </div>
       <section class="card">
         <div class="label" style={{ color: "var(--accent)" }}><Icons.Sparkle /> <b style={{ color: "var(--text)" }}>{a.byAi ? "Разбор от ИИ" : "Расчёт по формулам"}</b></div>

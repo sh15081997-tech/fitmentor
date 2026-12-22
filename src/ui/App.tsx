@@ -1,11 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
-import { appearanceOf, hasData, useAppState } from "../store";
+import { appearanceOf, hasData, refreshWomanNorms, useAppState } from "../store";
 import { AdvisorScreens } from "./advisor/Advisor";
 import { useAvm } from "./advisor/vm";
 import { FoodTab } from "./food/FoodTab";
 import { Home } from "./Home";
 import { Icons } from "./icons";
-import { ToastHost } from "./kit";
+import { toast, ToastHost } from "./kit";
 import { Onboarding } from "./Onboarding";
 import { ProfileScreen } from "./Profile";
 import { NewAchievementsDialog, useAchievementUnlocker } from "./progress/Achievements";
@@ -71,6 +71,15 @@ export function App() {
   const [wizard, setWizard] = useState<"first" | "edit" | null>(null);
   useEffect(() => {
     if (s.ready && wizard == null && !hasData(s)) setWizard("first");
+  }, [s.ready]);
+
+  // The norms follow the pregnancy week and the baby's age: checked at start and when the app is opened again.
+  useEffect(() => {
+    if (!s.ready) return;
+    const check = () => { if (!document.hidden) void refreshWomanNorms().then((m) => m && toast(m)); };
+    check();
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
   }, [s.ready]);
 
   // The food database is fetched in the background soon after start, so it also works offline later.

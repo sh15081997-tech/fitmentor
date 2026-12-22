@@ -1,5 +1,6 @@
 // «Итоги недели»: the weekly plan correction (ai/PlanCorrector.kt — same texts, same safety limits).
 import { minCalories, dailyCalories } from "../calc/nutrition";
+import { womanRules } from "../calc/women";
 import { epochDay } from "../dates";
 import type { FoodRow, HealthDayRow, PlanPhase, Profile, ProfileAnalysis, WeightRow, WorkoutLogRow, WorkoutPlan, WorkoutResult } from "../model";
 import { linkPhase, type Catalog } from "../workouts/catalog";
@@ -147,7 +148,7 @@ export function parseCorrection(text: string, original: PlanPhase, analysis: Pro
   const phase = raw.phase;
   if (!phase || !Array.isArray(phase.workouts) || !phase.workouts.length) throw new Error("в фазе нет тренировок");
   const oldKcal = analysis?.dailyCalories ?? dailyCalories(profile);
-  const kcal = Math.max(minCalories(profile.sex), clamp(raw.dailyCalories ?? oldKcal, Math.round(oldKcal * 0.85), Math.round(oldKcal * 1.15)));
+  const kcal = Math.max(minCalories(profile), clamp(raw.dailyCalories ?? oldKcal, Math.round(oldKcal * 0.85), Math.round(oldKcal * 1.15)));
   const list = (v: unknown) => (Array.isArray(v) ? v.map(String).filter((x) => x.trim()) : []);
   return {
     summary: String(raw.summary ?? ""),
@@ -178,7 +179,7 @@ export const plannedLast7 = (plan: WorkoutPlan, today: number) =>
 export async function runCorrection(s: AiSettings, w: WeekInput, catalog: Catalog, onProgress?: (chars: number) => void): Promise<CorrectionResult> {
   const user = correctionUser(w) + "\n\nКАТАЛОГ УПРАЖНЕНИЙ (номер: название)\n" + catalog.promptList();
   // Streamed from every service (as Android): no timeouts on a long answer, and «Пишет корректировку: N знаков».
-  const reply = await ask(s, "CORRECTION", CORRECTION_SYSTEM, user, CORRECTION_SCHEMA, 32_000, [], undefined, (t) => onProgress?.(t.length));
+  const reply = await ask(s, "CORRECTION", CORRECTION_SYSTEM + womanRules(w.profile), user, CORRECTION_SCHEMA, 32_000, [], undefined, (t) => onProgress?.(t.length));
   let r: CorrectionResult;
   try {
     r = parseCorrection(reply.text, w.plan.phases[w.targetIndex], w.analysis, w.profile);

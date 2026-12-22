@@ -1,6 +1,9 @@
 // The whole app state in memory (the data is small), mirrored to IndexedDB on every change.
 import { useLayoutEffect, useState } from "preact/hooks";
 import { makeBackup, readBackup } from "./backup";
+import { minCalories } from "./calc/nutrition";
+import { formula } from "./calc/paces";
+import { extra, formulaWeight, stateLabel } from "./calc/women";
 import { epochDay } from "./dates";
 import * as db from "./db";
 import type { TableName, Tables } from "./db";
@@ -222,6 +225,26 @@ export async function saveProfileQuiet(p: Profile) {
 export async function saveAnalysisQuiet(a: ProfileAnalysis) {
   const old = state.data.profiles.find((r) => r.id === 1) ?? state.data.profiles[0];
   if (old) await putRow("profiles", { ...old, analysisJson: JSON.stringify(a) });
+}
+
+/**
+ * A new trimester or a baby half a year old changes the extra food: moves the saved norms (also those from the AI) by
+ * the difference. Returns what to tell the user, or null when nothing changed.
+ */
+export async function refreshWomanNorms(): Promise<string | null> {
+  const p = profileOf(state);
+  const a = analysisOf(state);
+  if (!p || !a || a.manual) return null;
+  const e = extra(p);
+  const dKcal = e.kcal - (Number(a.womanKcal) || 0), dWater = e.waterMl - (Number(a.womanWater) || 0);
+  if (dKcal === 0 && dWater === 0) return null;
+  const dailyCalories = Math.max(minCalories(p), a.dailyCalories + dKcal);
+  const proteinG = e.kcal > 0 ? Math.max(a.proteinG, Math.round(formulaWeight(p) + e.proteinG)) : a.proteinG;
+  await saveAnalysisQuiet({
+    ...a, dailyCalories, proteinG, carbsG: Math.max(0, Math.round((dailyCalories - proteinG * 4 - a.fatG * 9) / 4)), waterMl: a.waterMl + dWater,
+    womanKcal: e.kcal, womanWater: e.waterMl, paces: formula(p),
+  });
+  return `${stateLabel(p) || "Период изменился"}: новая норма — ${dailyCalories} ккал`;
 }
 
 // ---------------------------------------------------------------- workout plan and log

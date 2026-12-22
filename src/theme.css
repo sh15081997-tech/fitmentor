@@ -99,7 +99,11 @@
 :root[data-text="LARGE"] { font-size: 18.5px; }
 :root[data-text="HUGE"] { font-size: 21px; }
 
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* touch-action: a double tap must not zoom the page (two quick «+» on an iPhone did); two-finger zoom still works. */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+/* Safari zooms into a field with text smaller than 16px when it gets the cursor. */
+input, textarea, select { font-size: max(16px, 1rem); }
 
 html { font-size: 16px; -webkit-text-size-adjust: 100%; }
 

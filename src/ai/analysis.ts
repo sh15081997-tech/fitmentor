@@ -3,9 +3,10 @@ import { localAnalysis } from "../calc/forecast";
 import { dateOf } from "../dates";
 import { bmr, minCalories, tdee } from "../calc/nutrition";
 import * as Paces from "../calc/paces";
+import { extra, fields, isPregnant, stateLabel, womanRules, womanState, formulaWeight } from "../calc/women";
 import type { Pace, PaceOption, Profile, ProfileAnalysis } from "../model";
 import {
-  ACTIVITY, ALCOHOL, CHANGE_WISH, CRAVING_TIME, DIET_TYPE, EQUIPMENT, EXPERIENCE, FITNESS_LEVEL, FOOD_HABIT, GOALS, LOCATION,
+  ACTIVITY, ALCOHOL, CHANGE_WISH, CRAVING_TIME, DIET_TYPE, EQUIPMENT, experienceFor, ALL_ZONES, FITNESS_LEVEL, FOOD_HABIT, GOALS, LOCATION,
   MUSCLES, OBSTACLE, OVEREATING, SEX, SLEEP_QUALITY, SNACK_TRIGGER, TRAINING_TIME, WORK_TYPE, hintOf, labelOf, type Opt,
 } from "../options";
 import { AiError, ask, extractJson, type AiSettings } from "./client";
@@ -86,6 +87,11 @@ export function profileText(p: Profile): string {
   const line = (label: string, v: string | null | undefined) => { if (v && v.trim()) out.push(`- ${label}: ${v}`); };
   line("Имя", p.name);
   line("Пол", labelOf(SEX, p.sex));
+  const state = womanState(p);
+  if (state !== "NONE") line("Особое состояние", stateLabel(p));
+  if (state === "PREGNANT") line("Вес до беременности", fields(p).prePregnancyKg != null ? `${fmt(fields(p).prePregnancyKg!)} кг` : null);
+  if (state === "BREASTFEEDING") line("Кормление", fields(p).feeding === "MIXED" ? "грудью и прикорм или смесь" : "только грудью");
+  if (state === "BREASTFEEDING" || state === "POSTPARTUM") line("Роды", fields(p).cesarean == null ? null : fields(p).cesarean ? "кесарево сечение" : "естественные");
   line("Возраст", `${p.age} лет`);
   line("Рост", `${p.heightCm} см`);
   line("Вес", `${fmt(p.weightKg)} кг`);
@@ -101,13 +107,13 @@ export function profileText(p: Profile): string {
   line("Болезни", p.diseases.trim() || "нет");
   line("Лекарства", p.medications.trim() || "нет");
   line("Уровень подготовки", labelOf(FITNESS_LEVEL, p.fitnessLevel));
-  line("Опыт тренировок", labelOf(EXPERIENCE, p.experience));
+  line("Опыт тренировок", labelOf(experienceFor(p.sex), p.experience));
   line("Чем занимается сейчас", p.currentSports);
   line("Отжимания за подход", p.pushUps != null ? String(p.pushUps) : null);
   line("Подтягивания за подход", p.pullUps != null ? String(p.pullUps) : null);
   line("Готов тренироваться", `${p.trainingDaysPerWeek} раз в неделю по ${p.sessionMinutes} мин, ${labelOf(TRAINING_TIME, p.trainingTime).toLowerCase()}`);
   line("Где тренируется", labels(LOCATION, p.locations).join(", "));
-  line("Целевые мышцы (сделать упор)", lower(MUSCLES, p.focusMuscles));
+  line("Целевые мышцы (сделать упор)", lower(p.sex === "FEMALE" ? ALL_ZONES : MUSCLES, p.focusMuscles));
   line("Инвентарь", [...labels(EQUIPMENT, p.equipment), ...(p.otherEquipment.trim() ? [p.otherEquipment.trim()] : [])].join(", ") || "нет");
   line("Приёмов пищи в день", String(p.mealsPerDay));
   line("Тип питания", labelOf(DIET_TYPE, p.dietType));
@@ -136,7 +142,8 @@ export function analysisUser(p: Profile): string {
   const lines = [
     "АНКЕТА", profileText(p), "",
     "РАСЧЁТ ПО ФОРМУЛАМ (ориентир)",
-    `Базовый обмен (Миффлин — Сан-Жеор): ${Math.trunc(bmr(p.sex, p.weightKg, p.heightCm, p.age))} ккал`,
+    `Базовый обмен (Миффлин — Сан-Жеор): ${Math.trunc(bmr(p.sex, formulaWeight(p), p.heightCm, p.age))} ккал`,
+    ...(extra(p).kcal > 0 ? [`Прибавка на беременность или кормление (уже в расходе): ${extra(p).kcal} ккал`] : []),
     `Расход с учётом активности: ${Math.trunc(tdee(p))} ккал`,
     `Калории под цель: ${local.dailyCalories} ккал`,
     `Белки ${local.proteinG} г, жиры ${local.fatG} г, углеводы ${local.carbsG} г`,
@@ -164,7 +171,7 @@ const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "s
 export function parseAnalysis(text: string, local: ProfileAnalysis, profile: Profile, keepPace?: Pace | null): ProfileAnalysis {
   const ai = JSON.parse(extractJson(text));
   const recommended = ["FAST", "MEDIUM", "COMFORT"].includes(ai.recommendedPace) ? (ai.recommendedPace as Pace) : null;
-  const minKcal = minCalories(profile.sex);
+  const minKcal = minCalories(profile);
   let a: ProfileAnalysis = {
     ...local,
     summary: typeof ai.summary === "string" ? ai.summary : "",
@@ -178,8 +185,13 @@ export function parseAnalysis(text: string, local: ProfileAnalysis, profile: Pro
     carbsG: inR(int(ai.carbsG), 0, 900) ? int(ai.carbsG) : local.carbsG,
     waterMl: inR(int(ai.waterMl), 1000, 6000) ? int(ai.waterMl) : local.waterMl,
     weeklyWeightChangeKg: inR(ai.weeklyWeightChangeKg, -1.5, 1.0) ? ai.weeklyWeightChangeKg : local.weeklyWeightChangeKg,
-    byAi: true, pace: null, manual: false, forWeightKg: profile.weightKg,
+    byAi: true, womanKcal: extra(profile).kcal, womanWater: extra(profile).waterMl, pace: null, manual: false, forWeightKg: profile.weightKg,
   };
+  if (isPregnant(profile)) {
+    // The AI may not take food away from a pregnant woman, nor add much.
+    if (a.dailyCalories > local.dailyCalories * 1.15) a = { ...a, dailyCalories: local.dailyCalories, proteinG: local.proteinG, fatG: local.fatG, carbsG: local.carbsG };
+    a = { ...a, weeklyWeightChangeKg: 0, waterMl: Math.max(a.waterMl, local.waterMl) };
+  }
   const appVerdict = Paces.verdict(profile);
   const verdict = appVerdict === Paces.DANGEROUS ? Paces.DANGEROUS
     : [Paces.REALISTIC, Paces.HARD, Paces.DANGEROUS].includes(ai.termVerdict) ? ai.termVerdict : appVerdict;
@@ -198,7 +210,7 @@ export function parseAnalysis(text: string, local: ProfileAnalysis, profile: Pro
 /** ProfileAnalyzer.analyzeWithAi without saving. */
 export async function analyzeWithAi(s: AiSettings, profile: Profile, keepPace?: Pace | null): Promise<ProfileAnalysis> {
   const local = localAnalysis(profile, keepPace);
-  const reply = await ask(s, "ANALYSIS", ANALYSIS_SYSTEM, analysisUser(profile), ANALYSIS_SCHEMA);
+  const reply = await ask(s, "ANALYSIS", ANALYSIS_SYSTEM + womanRules(profile), analysisUser(profile), ANALYSIS_SCHEMA);
   try {
     return { ...parseAnalysis(reply.text, local, profile, keepPace), createdAt: Date.now() };
   } catch {

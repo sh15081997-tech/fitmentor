@@ -1,6 +1,7 @@
 // Port of domain/Paces.kt and the goal helpers of Profile.kt.
 import type { Pace, PaceOption, Profile, ProfileAnalysis } from "../model";
 import { macros, minCalories, tdee } from "./nutrition";
+import { MAX_LOSS_FEEDING, womanState } from "./women";
 
 export const KCAL_PER_KG = 7700;
 export const MAX_LOSS_SHARE = 0.01;
@@ -31,6 +32,10 @@ export function rates(goal: string): Partial<Record<Pace, number>> {
     default: return {};
   }
 }
+
+/** Fastest safe loss, kg a week: 1 % of the weight, and not more than 0.5 while breastfeeding. */
+export const maxLoss = (p: Profile) =>
+  Math.min(MAX_LOSS_SHARE * p.weightKg, womanState(p) === "BREASTFEEDING" ? MAX_LOSS_FEEDING : Infinity);
 
 export const hasPaces = (p: Profile) => needsTargetWeight(p) && p.targetWeightKg != null && p.weightKg > 0;
 
@@ -67,12 +72,11 @@ export function formula(p: Profile): PaceOption[] {
 /** Makes any option (AI or formula) safe and consistent. */
 export function clamp(p: Profile, o: PaceOption): PaceOption {
   const t = tdee(p);
-  const minKcal = minCalories(p.sex);
+  const minKcal = minCalories(p);
   let rate = o.kgPerWeek;
   const dir = direction(p);
   if (dir !== 0 && rate * dir <= 0) rate = dir * 0.0025 * p.weightKg;
-  const maxLoss = MAX_LOSS_SHARE * p.weightKg;
-  if (rate < -maxLoss) rate = -maxLoss;
+  if (rate < -maxLoss(p)) rate = -maxLoss(p);
   if (rate > MAX_GAIN) rate = MAX_GAIN;
   let kcal = inRange(o.dailyCalories, 800, 7000) ? o.dailyCalories : Math.round(t + (rate * KCAL_PER_KG) / 7);
   const kcalForRate = t + (rate * KCAL_PER_KG) / 7;
@@ -98,7 +102,7 @@ export function verdict(p: Profile): string {
   if (!hasPaces(p)) return "";
   const perWeekShare = remainingKg(p) / weeksOf(p) / p.weightKg;
   if (direction(p) < 0) {
-    if (perWeekShare > MAX_LOSS_SHARE) return DANGEROUS;
+    if (perWeekShare * p.weightKg > maxLoss(p) + 1e-9) return DANGEROUS;
     if (perWeekShare > 0.0075) return HARD;
     return REALISTIC;
   }
@@ -123,9 +127,8 @@ export const apply = (a: ProfileAnalysis, o: PaceOption): ProfileAnalysis => ({
 
 export function maxRate(p: Profile): number {
   if (direction(p) > 0) return MAX_GAIN;
-  const byShare = MAX_LOSS_SHARE * p.weightKg;
-  const byKcal = ((tdee(p) - minCalories(p.sex)) * 7) / KCAL_PER_KG;
-  const m = Math.min(byShare, byKcal);
+  const byKcal = ((tdee(p) - minCalories(p)) * 7) / KCAL_PER_KG;
+  const m = Math.min(maxLoss(p), byKcal);
   return Math.max(Math.floor(m / RATE_STEP) * RATE_STEP, MIN_RATE);
 }
 

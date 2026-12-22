@@ -5,6 +5,7 @@ import {
   type ActivityAdvice, type AppWorkout, type BandSession, type DayNormValue, type EnergyDay,
 } from "./energy";
 import { bmr, dailyCalories, macros, weeklyChangeKg } from "./nutrition";
+import { extra, formulaWeight } from "./women";
 
 export const KCAL_PER_KG = 7700;
 
@@ -34,9 +35,10 @@ export function goalOf(p: Profile, a: ProfileAnalysis | null, expected: number, 
   return roundTo10(Math.round((Math.abs(weekly) * KCAL_PER_KG) / 7));
 }
 
-export function expectedSpend(p: Profile, weightKg: number, usualActivity: number | null): number {
-  const rest = restingPerDay(p.sex, weightKg, p.heightCm, p.age);
-  const act = usualActivity ?? Math.round(bmr(p.sex, weightKg, p.heightCm, p.age) * (ACTIVITY_FACTOR[p.activity] - 1));
+export function expectedSpend(p: Profile, weightKg: number, usualActivity: number | null, day?: number): number {
+  const w = formulaWeight(p, weightKg, day);
+  const rest = restingPerDay(p.sex, w, p.heightCm, p.age) + extra(p, day).kcal;
+  const act = usualActivity ?? Math.round(bmr(p.sex, w, p.heightCm, p.age) * (ACTIVITY_FACTOR[p.activity] - 1));
   return rest + act;
 }
 
@@ -55,16 +57,17 @@ export function forDay(args: {
   const band = isToday && args.bandToday ? args.bandToday : null;
   const fraction = isToday ? (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()) / 86_400 : FULL_DAY;
   const energy = energyToday(
-    p.sex, weightKg, p.heightCm, p.age, fraction,
+    p.sex, formulaWeight(p, weightKg, day), p.heightCm, p.age, fraction,
     band ? band.activeKcal : stored?.activeKcal ?? null,
     band ? band.steps : stored?.steps ?? null,
     band ? band.sessions : [],
     workoutsByDay.get(day) ?? [],
+    extra(p, day).kcal,
   );
   const kcalByDay = new Map<number, number>();
   workoutsByDay.forEach((l, d) => kcalByDay.set(d, l.reduce((s, w) => s + w.kcal, 0)));
   const u = usual(healthDays, kcalByDay, weightKg, day);
-  const expected = expectedSpend(p, weightKg, u?.kcal ?? null);
+  const expected = expectedSpend(p, weightKg, u?.kcal ?? null, day);
   const base = a?.dailyCalories ?? dailyCalories(p);
   const workoutKcal = [...energy.workouts, ...energy.workoutsByBand].reduce((s, w) => s + w.kcal, 0);
   const dn = dayNorm(p, base, a?.carbsG ?? macros(p, base).carbsG, (args.plannedTraining ?? false) || workoutKcal > 0, workoutKcal);

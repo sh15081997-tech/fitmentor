@@ -6,6 +6,7 @@ import { getKey, masked, setKey } from "../ai/keys";
 import { parseProvider, TITLE } from "../ai/providers";
 import { localAnalysis } from "../calc/forecast";
 import * as Paces from "../calc/paces";
+import { stateLabel } from "../calc/women";
 import { dateOf, epochDay, shortDate } from "../dates";
 import type { ProfileAnalysis } from "../model";
 import { analysisOf, getState, profileOf, saveProfile, setPref, useAppState } from "../store";
@@ -13,8 +14,9 @@ import { KeyForm, useKeyForm } from "./AiSetup";
 import { saveBackup, useOpenBackup, WHY_BACKUP } from "./Backup";
 import { Errors } from "./controls";
 import { Icons } from "./icons";
-import { toast, Window } from "./kit";
+import { Sheet, toast, Window } from "./kit";
 import { AnalysisRing, NormsView } from "./Norms";
+import { WomanSheet } from "./WomanForm";
 
 export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) {
   const s = useAppState();
@@ -25,6 +27,7 @@ export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) 
   const [install, setInstall] = useState(false);
   const [norms, setNorms] = useState(false);
   const [ai, setAi] = useState(false);
+  const [woman, setWoman] = useState(false);
   const last = s.lastBackupAt ? shortDate(dateOf(epochDay(new Date(s.lastBackupAt)))) : null;
   const provider = s.prefs.ai_provider ? parseProvider(s.prefs.ai_provider) : null;
   const [savedKey, setSavedKey] = useState<string | null>(null);
@@ -51,6 +54,13 @@ export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) 
           <span class="t">{p ? "Изменить анкету" : "Заполнить анкету"}<small>{p ? "Цель, вес, образ жизни, привычки, тренировки" : "Около 5 минут"}</small></span>
           <Icons.ChevronRight class="chev" />
         </button>
+        {p?.sex === "FEMALE" && (
+          <button class="list-row" onClick={() => setWoman(true)}>
+            <span class="ico"><Icons.Heart /></span>
+            <span class="t">Беременность и кормление<small>{stateLabel(p) || "Не отмечено"}</small></span>
+            <Icons.ChevronRight class="chev" />
+          </button>
+        )}
       </div>
 
       <div class="section-title">Искусственный интеллект</div>
@@ -105,21 +115,8 @@ export function ProfileScreen({ onEditProfile }: { onEditProfile: () => void }) 
         </Window>
       )}
       {norms && p && <NormsScreen onClose={() => setNorms(false)} />}
+      {woman && p && <WomanSheet onClose={() => setWoman(false)} />}
       {ai && <AiScreen onClose={() => setAi(false)} />}
-    </div>
-  );
-}
-
-/** Full-screen page with a back button (norms, AI). */
-function Sheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: any }) {
-  return (
-    <div class="overlay" role="dialog" aria-modal="true" aria-label={title}>
-      <div class="wiz">
-        <div class="wiz-top"><button class="round" aria-label="Назад" onClick={onClose}><Icons.Back /></button></div>
-        <h1>{title}</h1>
-        {sub && <p class="sub">{sub}</p>}
-        {children}
-      </div>
     </div>
   );
 }

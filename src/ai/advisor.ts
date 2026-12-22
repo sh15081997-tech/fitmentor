@@ -193,8 +193,8 @@ function weekly(l: string[], inp: ProgressInput, max: number) {
 }
 
 /** One answer; [onText] gets the cleaned text so far while it is being written. */
-export async function advisorAnswer(s: AiSettings, digest: string, history: AdvisorTurn[], question: string, onText?: (soFar: string) => void): Promise<string> {
-  const reply = await ask(s, "ADVICE", ADVISOR_SYSTEM, advisorUser(digest, history, question), undefined, 4_000, [], undefined, onText ? (t) => onText(cleanAdvice(t)) : undefined);
+export async function advisorAnswer(s: AiSettings, digest: string, history: AdvisorTurn[], question: string, onText?: (soFar: string) => void, rules = ""): Promise<string> {
+  const reply = await ask(s, "ADVICE", ADVISOR_SYSTEM + rules, advisorUser(digest, history, question), undefined, 4_000, [], undefined, onText ? (t) => onText(cleanAdvice(t)) : undefined);
   const text = cleanAdvice(reply.text);
   if (!text) throw new AiError("ИИ вернул пустой ответ. Попробуйте ещё раз.");
   return text;

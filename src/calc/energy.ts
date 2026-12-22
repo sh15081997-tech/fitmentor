@@ -30,9 +30,9 @@ export const overlaps = (w: AppWorkout, s: BandSession) =>
 /** [fraction] = part of the day passed (≈1 for a finished day). */
 export function energyToday(
   sex: Sex, weightKg: number, heightCm: number, age: number, fraction: number,
-  bandActive: number | null, steps: number | null, bandSessions: BandSession[], appWorkouts: AppWorkout[],
+  bandActive: number | null, steps: number | null, bandSessions: BandSession[], appWorkouts: AppWorkout[], extraRest = 0,
 ): EnergyDay {
-  const restDay = restingPerDay(sex, weightKg, heightCm, age);
+  const restDay = restingPerDay(sex, weightKg, heightCm, age) + extraRest;
   const byBand = appWorkouts.filter((w) => bandActive != null && bandSessions.some((s) => overlaps(w, s)));
   const own = appWorkouts.filter((w) => !byBand.includes(w));
   const noBand = bandActive == null || bandActive <= 0;
@@ -88,10 +88,10 @@ export function trainingDayKcal(p: Profile, base: number): number {
 export function restDayKcal(p: Profile, base: number): number {
   const n = p.trainingDaysPerWeek;
   if (n < 1 || n > 6) return base;
-  return Math.max(minCalories(p.sex), base - Math.round((swing(base) * n) / 7));
+  return Math.max(minCalories(p), base - Math.round((swing(base) * n) / 7));
 }
 
-export const baseWithoutWorkouts = (p: Profile, base: number) => Math.max(minCalories(p.sex), base - averageWorkoutKcal(p));
+export const baseWithoutWorkouts = (p: Profile, base: number) => Math.max(minCalories(p), base - averageWorkoutKcal(p));
 
 export function dayNorm(p: Profile, base: number, carbs: number, trainingDay: boolean, workoutKcal: number): DayNormValue {
   const kcal = p.addWorkoutKcal ? baseWithoutWorkouts(p, base) + workoutKcal

@@ -27,10 +27,13 @@ export const FITNESS_LEVEL = list([
   ["ADVANCED", "Продвинутый", "Давно тренируюсь, уверенная техника"],
 ]);
 
-export const EXPERIENCE = list([
-  ["NONE", "Никогда не занимался(ась)"], ["PAUSE", "Занимался(ась), сейчас перерыв"], ["LESS_YEAR", "Меньше года"],
+const experience = (never: string, pause: string) => list([
+  ["NONE", never], ["PAUSE", pause], ["LESS_YEAR", "Меньше года"],
   ["ONE_THREE", "1–3 года"], ["MORE_THREE", "Больше 3 лет"],
 ]);
+
+export const EXPERIENCE = experience("Никогда не занимался", "Занимался, сейчас перерыв");
+export const experienceFor = (sex: "MALE" | "FEMALE") => (sex === "MALE" ? EXPERIENCE : experience("Никогда не занималась", "Занималась, сейчас перерыв"));
 
 export const TRAINING_TIME = list([["MORNING", "Утром"], ["DAY", "Днём"], ["EVENING", "Вечером"], ["ANY", "Как получится"]]);
 export const LOCATION = list([["HOME", "Дома"], ["GYM", "В зале"], ["OUTDOOR", "На улице"]]);
@@ -60,6 +63,14 @@ export const GOALS = list<Goal>([
 export const MUSCLES = list([
   ["FULLBODY", "Всё тело"], ["SHOULDERS", "Плечи"], ["ABS", "Пресс"], ["ARMS", "Руки"], ["CHEST", "Грудь"], ["BACK", "Спина"], ["LEGS", "Ноги и ягодицы"],
 ]);
+
+/** What a woman chooses from: finer zones than the muscle groups (see workouts/zones.ts). */
+export const WOMAN_ZONES = list([
+  ["GLUTES", "Ягодицы"], ["WAIST", "Талия и живот"], ["THIGHS", "Бёдра"], ["INNER_THIGHS", "Внутренняя часть бёдер"], ["ARMS", "Руки"],
+  ["CHEST", "Грудь"], ["BACK", "Спина и осанка"], ["PELVIC_FLOOR", "Тазовое дно"], ["FULLBODY", "Всё тело"],
+]);
+/** Every zone and group, to name what is saved in focusMuscles. */
+export const ALL_ZONES = [...WOMAN_ZONES, ...MUSCLES.filter((m) => !WOMAN_ZONES.some((z) => z.id === m.id))];
 
 // ---- habits (with the same emoji as Habits.kt)
 export const OBSTACLE = pics([

@@ -1,6 +1,6 @@
 // «Добавить еду» (ui/food/AddFoodScreen.kt): search the database, history, favourites, recipes,
 // describe or photograph a meal for the AI, manual entry, and the AI result check with a correction chat.
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   MEALS, MEAL_LABEL, MEAL_TO, boostOf, fmt1, fmtInput, freshPortion, gramsOf, history, itemTotals, mySpec, num, portionLabel, scaleToGrams, totals,
   type DraftItem, type PortionState,
@@ -77,11 +77,21 @@ function AiButton({ running, enabled, onClick }: { running: boolean; enabled: bo
 }
 
 function TextInput({ vm, running }: { vm: FoodVm; running: boolean }) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  // Layout effect: still inside the tap on «Голосом», so the iPhone may open the keyboard by itself.
+  useLayoutEffect(() => { if (vm.dictate) box.current?.focus(); }, []);
   return (
     <>
+      {vm.dictate && (
+        <div class="card soft dictate">
+          <Icons.Mic />
+          <p class="body">Нажмите на микрофон <b>на клавиатуре</b> внизу экрана и скажите, что съели. Если клавиатуры нет — коснитесь поля. Потом нажмите «Посчитать с ИИ».</p>
+        </div>
+      )}
       <label class="field">
         <span class="lbl">Что вы съели?</span>
         <textarea
+          ref={box}
           rows={4}
           value={vm.description}
           placeholder="Например: тарелка борща со сметаной, 2 куска чёрного хлеба, чай с ложкой сахара"
@@ -251,8 +261,8 @@ function ActionTiles({ vm }: { vm: FoodVm }) {
   const voice = () => {
     setVoiceError(null);
     if (!speechSupported()) {
-      // No speech recognition in this browser: the keyboard's own dictation works in the text box.
-      vm.setMode("TEXT");
+      // iPhone, or no speech recognition in this browser: the keyboard's own dictation works in the text box.
+      vm.setMode("TEXT", true);
       return;
     }
     if (listening) { stop.current?.(); return; }

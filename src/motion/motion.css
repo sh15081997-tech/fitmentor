@@ -1,0 +1,15 @@
+/* The drawn person: flat shapes in the colours of the theme */
+.motion { --fig: #8d9aa5; --fig-edge: #74818c; --fig-far: #b4bdc5; --fig-hair: #5f6b76; --fig-thing: #56616b; --fig-soft: #d5dce1; display: block; }
+:root[data-theme="dark"] .motion { --fig: #8794a0; --fig-edge: #66727e; --fig-far: #5b6671; --fig-hair: #b9c3cc; --fig-thing: #b3bdc6; --fig-soft: #3b444d; }
+.motion path.st { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.motion .m-edge.st { stroke: var(--fig-edge); }
+.motion .m-body { fill: var(--fig); }
+.motion .m-far { fill: var(--fig-far); }
+.motion .m-hair { fill: var(--fig-hair); }
+.motion .m-hi { fill: var(--accent); }
+.motion .m-hi-far { fill: color-mix(in srgb, var(--accent) 55%, var(--fig-far)); }
+.motion .m-thing { fill: var(--fig-thing); stroke: none; }
+.motion .m-soft { fill: var(--fig-soft); }
+.motion .m-thing.st { stroke: var(--fig-thing); }
+.motion .m-soft.st { stroke: var(--fig-soft); }
+.motion .m-line.st { stroke: var(--accent); opacity: 0.75; }

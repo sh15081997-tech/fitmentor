@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><style>:root{--accent:#1f9d6b}body{margin:8px;font:11px sans-serif;background:#fff}#a{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}#a>div{border:1px solid #ddd}#a svg{width:50%;height:auto;float:left}#a b{display:block;clear:both;text-align:center}</style><div id="a"></div>
+<script type="module">
+import { render, h } from "preact";
+import { MOVES } from "/src/motion/moves.ts";
+import { MotionFigure } from "/src/motion/MotionFigure.tsx";
+const q=new URLSearchParams(location.search);const ids=Object.keys(MOVES).slice(+q.get("from")||0,(+q.get("from")||0)+(+q.get("n")||48));
+window.total=Object.keys(MOVES).length;
+render(ids.map((id,i)=>h("div",null,h(MotionFigure,{move:id,woman:i%2==1,at:0}),h(MotionFigure,{move:id,woman:i%2==1,at:.47}),h("b",null,id))),document.getElementById("a"));
+</script>

@@ -8,6 +8,7 @@ import { parseProvider, TITLE } from "../ai/providers";
 import { buildForecast, localAnalysis } from "../calc/forecast";
 import { dailyCalories } from "../calc/nutrition";
 import * as Paces from "../calc/paces";
+import { goalAllowed, isPregnant, sanitizeWoman, womanErrors, womanState } from "../calc/women";
 import { epochDay } from "../dates";
 import { DEFAULT_PROFILE, type Profile, type ProfileAnalysis } from "../model";
 import * as O from "../options";
@@ -17,6 +18,7 @@ import { useOpenBackup, WHY_BACKUP } from "./Backup";
 import { Chips, Counter, Errors, Lvl, Measure, NumRow, Opt, Q, ru1, TextArea, Tile, toggle } from "./controls";
 import { Icons } from "./icons";
 import { Window } from "./kit";
+import { WomanForm, WomanNorms } from "./WomanForm";
 import { FACTS, FactArt, type FactPage } from "./learn";
 import { AnalysisRing, ForecastChart, ForecastTimeline, Milestones, NormsView, PaceSlider, useCreep, WorkoutKcalChoice } from "./Norms";
 
@@ -25,12 +27,12 @@ export const DISCLAIMER =
   "Если у вас есть заболевания или травмы, обсудите нагрузки и питание с врачом.";
 
 type Page =
-  | "WELCOME" | "API_KEY" | "GOAL" | "SEX" | "AGE" | "BODY" | "TARGET" | "INFO_YOYO" | "ACTIVITY" | "SLEEP" | "INFO_MUSCLE"
+  | "WELCOME" | "API_KEY" | "SEX" | "WOMAN" | "GOAL" | "AGE" | "BODY" | "TARGET" | "INFO_YOYO" | "ACTIVITY" | "SLEEP" | "INFO_MUSCLE"
   | "HABITS_PAST" | "HABITS_SNACKS" | "HABITS_FOOD" | "INFO_SATIETY" | "HEALTH" | "FITNESS" | "TRAINING" | "INFO_PROTEIN"
   | "FOOD" | "CALC" | "FORECAST" | "NORMS";
 
 const ALL: [Page, string | null][] = [
-  ["WELCOME", null], ["API_KEY", null], ["GOAL", "Цель"], ["SEX", "О вас"], ["AGE", "О вас"], ["BODY", "О вас"], ["TARGET", "Цель"],
+  ["WELCOME", null], ["API_KEY", null], ["SEX", "О вас"], ["WOMAN", "О вас"], ["GOAL", "Цель"], ["AGE", "О вас"], ["BODY", "О вас"], ["TARGET", "Цель"],
   ["INFO_YOYO", "Полезно знать"], ["ACTIVITY", "Образ жизни"], ["SLEEP", "Образ жизни"], ["INFO_MUSCLE", "Полезно знать"],
   ["HABITS_PAST", "Привычки"], ["HABITS_SNACKS", "Привычки"], ["HABITS_FOOD", "Привычки"], ["INFO_SATIETY", "Полезно знать"],
   ["HEALTH", "Здоровье"], ["FITNESS", "Подготовка"], ["TRAINING", "Тренировки"], ["INFO_PROTEIN", "Полезно знать"], ["FOOD", "Питание"],
@@ -38,7 +40,10 @@ const ALL: [Page, string | null][] = [
 ];
 const SECTION = new Map(ALL);
 const ORDER = ALL.map(([p]) => p);
-const QUESTIONS = ORDER.slice(ORDER.indexOf("GOAL"), ORDER.indexOf("FOOD") + 1);
+/** The sex comes first: the goals and all that follows depend on it. */
+const FIRST: Page = "SEX";
+const pagesFor = (p: Profile) => ORDER.filter((x) => (x !== "TARGET" || Paces.needsTargetWeight(p)) && (x !== "WOMAN" || p.sex === "FEMALE"));
+const QUESTIONS = ORDER.slice(ORDER.indexOf(FIRST), ORDER.indexOf("FOOD") + 1);
 
 const STRESS = ["Спокойно", "Небольшой", "Средний", "Высокий", "Постоянный"];
 const STEPS: [number, string][] = [[2500, "до 3 тыс."], [4500, "3–6 тыс."], [8000, "6–10 тыс."], [12000, "больше 10 тыс."]];
@@ -91,6 +96,8 @@ function pageErrors(page: Page, p: Profile): string[] {
     if (!(p.age >= 12 && p.age <= 100)) e.push("Возраст — от 12 до 100 лет");
     return e;
   }
+  if (page === "WOMAN") return womanErrors(p);
+  if (page === "GOAL") return goalAllowed(p, p.goal) ? [] : ["Выберите цель"];
   if (page === "BODY") return Paces.basicErrors(p).filter((e) => /^(Рост|Вес|Обхват)/.test(e));
   if (page === "TARGET") return Paces.goalErrors(p);
   if (page === "TRAINING") return Paces.placeErrors(p);
@@ -112,7 +119,7 @@ export function Onboarding({ edit, onDone }: { edit?: boolean; onDone: () => voi
       return { ...DEFAULT_PROFILE };
     }
   });
-  const [page, setPage] = useState<Page>(edit ? "GOAL" : "WELCOME");
+  const [page, setPage] = useState<Page>(edit ? FIRST : "WELCOME");
   const [showErrors, setShowErrors] = useState(false);
   const [calc, setCalc] = useState<Calc>({ st: "idle" });
   const [noAi, setNoAi] = useState(false);
@@ -123,7 +130,7 @@ export function Onboarding({ edit, onDone }: { edit?: boolean; onDone: () => voi
   const keyForm = useKeyForm(s.prefs.ai_provider ? provider : null);
   const backup = useOpenBackup(onDone);
 
-  const pages = ORDER.filter((x) => x !== "TARGET" || Paces.needsTargetWeight(p));
+  const pages = pagesFor(p);
   const qs = QUESTIONS.filter((x) => pages.includes(x));
   const qi = qs.indexOf(page);
   const progress = qi >= 0 ? (qi + 1) / qs.length : ORDER.indexOf(page) > ORDER.indexOf("FOOD") ? 1 : 0;
@@ -150,9 +157,10 @@ export function Onboarding({ edit, onDone }: { edit?: boolean; onDone: () => voi
     if (pageErrors(at, cur).length) { setShowErrors(true); return; }
     setShowErrors(false);
     let np = cur;
+    if (at === "WOMAN" || at === "SEX") np = sanitizeWoman(np);
     if (at === "GOAL" && !Paces.needsTargetWeight(np)) np = { ...np, targetWeightKg: null };
     if (at === "FOOD") {
-      np = { ...withTerm(np), habitsAnswered: true };
+      np = { ...withTerm(sanitizeWoman(np)), habitsAnswered: true };
       setP(np);
       await saveProfile(np, edit ? undefined : null);
       setCalc({ st: "idle" });
@@ -160,7 +168,7 @@ export function Onboarding({ edit, onDone }: { edit?: boolean; onDone: () => voi
       return;
     }
     setP(np);
-    const list = ORDER.filter((x) => x !== "TARGET" || Paces.needsTargetWeight(np));
+    const list = pagesFor(np);
     const n = list[list.indexOf(at) + 1];
     if (n) go(n);
   };
@@ -170,7 +178,7 @@ export function Onboarding({ edit, onDone }: { edit?: boolean; onDone: () => voi
   const back = () => {
     setShowErrors(false);
     clearTimeout(after.current);
-    if (edit && page === "GOAL") { onDone(); return; }
+    if (edit && page === FIRST) { onDone(); return; }
     if (page === "NORMS") { go("FORECAST"); return; }
     if (page === "CALC" || page === "FORECAST") {
       run.current++;
@@ -227,7 +235,7 @@ export function Onboarding({ edit, onDone }: { edit?: boolean; onDone: () => voi
       <>
         <div class="wiz">
           <div class="wiz-top">
-            {o.noBack ? <span style={{ width: 44 }} /> : <button class="round" aria-label={edit && page === "GOAL" ? "Закрыть" : "Назад"} onClick={back}><Icons.Back /></button>}
+            {o.noBack ? <span style={{ width: 44 }} /> : <button class="round" aria-label={edit && page === FIRST ? "Закрыть" : "Назад"} onClick={back}><Icons.Back /></button>}
             {!o.noProgress && <div class="wiz-progress" style={{ flex: 1 }} role="progressbar" aria-label="Анкета" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.max(2, progress * 100)}%` }} /></div>}
             {!o.noProgress && qi >= 0 && <span class="count">{qi + 1} / {qs.length}</span>}
           </div>
@@ -288,10 +296,19 @@ export function Onboarding({ edit, onDone }: { edit?: boolean; onDone: () => voi
       });
     }
 
+    case "WOMAN":
+      return frame({
+        title: "Беременность и кормление", sub: "От этого зависят калории и безопасные упражнения",
+        children: <WomanForm p={p} update={update} />,
+      });
+
     case "GOAL":
       return frame({
-        title: "Какая у вас главная цель?", sub: "Под неё подстроятся тренировки и нормы питания",
-        children: O.GOALS.map((g) => (
+        title: "Какая у вас главная цель?",
+        sub: goalAllowed(p, "LOSE_WEIGHT") ? "Под неё подстроятся тренировки и нормы питания"
+          : isPregnant(p) ? "Худеть во время беременности нельзя, поэтому здесь только безопасные цели"
+          : "В первые 8 недель после родов худеть рано — телу нужно восстановиться",
+        children: O.GOALS.filter((g) => goalAllowed(p, g.id)).map((g) => (
           <Opt pic={GOAL_PIC[g.id]} label={g.label} hint={g.hint} on={p.goal === g.id}
             onClick={() => answerAndNext((x) => ({ ...x, goal: g.id, paceKgPerWeek: x.goal === g.id ? x.paceKgPerWeek : null, targetWeightKg: x.goal === g.id ? x.targetWeightKg : null }))} />
         )),
@@ -324,7 +341,7 @@ export function Onboarding({ edit, onDone }: { edit?: boolean; onDone: () => voi
       });
 
     case "BODY": {
-      const bmi = p.heightCm > 0 ? p.weightKg / (p.heightCm / 100) ** 2 : 0;
+      const bmi = p.heightCm > 0 && !isPregnant(p) ? p.weightKg / (p.heightCm / 100) ** 2 : 0;
       const [lo, hi] = healthy(p.heightCm);
       const pos = Math.min(100, Math.max(0, ((bmi - 15) / (40 - 15)) * 100));
       return frame({
@@ -332,7 +349,7 @@ export function Onboarding({ edit, onDone }: { edit?: boolean; onDone: () => voi
         children: (
           <>
             <Measure label="Рост" value={p.heightCm} min={120} max={230} step={1} digits={0} unit="см" onChange={(v) => update((x) => ({ ...x, heightCm: v }))} />
-            <Measure label="Вес" value={p.weightKg} min={30} max={250} step={0.1} unit="кг" accent onChange={(v) => update((x) => ({ ...x, weightKg: v }))} />
+            <Measure label={isPregnant(p) ? "Вес сейчас" : "Вес"} value={p.weightKg} min={30} max={250} step={0.1} unit="кг" accent onChange={(v) => update((x) => ({ ...x, weightKg: v }))} />
             {p.waistCm == null ? (
               <div class="chips"><button class="chip" onClick={() => update((x) => ({ ...x, waistCm: x.sex === "FEMALE" ? 75 : 85 }))}><Icons.Plus style={{ width: 18, height: 18 }} /> Добавить обхват талии (необязательно)</button></div>
             ) : (
@@ -481,7 +498,7 @@ export function Onboarding({ edit, onDone }: { edit?: boolean; onDone: () => voi
           <>
             {O.FITNESS_LEVEL.map((l, i) => <Opt level={[i + 1, 3]} label={l.label} hint={l.hint} on={p.fitnessLevel === l.id} onClick={() => update((x) => ({ ...x, fitnessLevel: l.id }))} />)}
             <Q>Опыт тренировок</Q>
-            <Chips items={O.EXPERIENCE.map((e) => ({ ...e, emoji: EXP_PIC[e.id] }))} isOn={(id) => p.experience === id} onTap={(id) => update((x) => ({ ...x, experience: id }))} />
+            <Chips items={O.experienceFor(p.sex).map((e) => ({ ...e, emoji: EXP_PIC[e.id] }))} isOn={(id) => p.experience === id} onTap={(id) => update((x) => ({ ...x, experience: id }))} />
             <Q hint="Если не знаете — оставьте «—»">Сколько раз подряд можете?</Q>
             <div class="tiles">
               <Counter label="Отжимания" value={p.pushUps} max={150} onChange={(v) => update((x) => ({ ...x, pushUps: v }))} />
@@ -510,8 +527,8 @@ export function Onboarding({ edit, onDone }: { edit?: boolean; onDone: () => voi
               {O.LOCATION.map((l) => <Tile compact pic={PLACE_PIC[l.id]} label={l.label} on={p.locations.includes(l.id)} onClick={() => update((x) => ({ ...x, locations: toggle(x.locations, l.id) }))} />)}
             </div>
             {p.locations.includes("GYM") && <p class="note">В зале ИИ будет считать, что доступны стандартные тренажёры, штанги и гантели.</p>}
-            <Q hint="На что сделать упор — можно несколько или ничего">Целевые мышцы</Q>
-            <Chips items={O.MUSCLES} isOn={(id) => p.focusMuscles.includes(id)} onTap={(id) => update((x) => ({ ...x, focusMuscles: toggle(x.focusMuscles, id) }))} />
+            <Q hint="На что сделать упор — можно несколько или ничего">{p.sex === "FEMALE" ? "Зоны внимания" : "Целевые мышцы"}</Q>
+            <Chips items={p.sex === "FEMALE" ? O.WOMAN_ZONES : O.MUSCLES} isOn={(id) => p.focusMuscles.includes(id)} onTap={(id) => update((x) => ({ ...x, focusMuscles: toggle(x.focusMuscles, id) }))} />
             {(p.locations.includes("HOME") || p.locations.includes("OUTDOOR")) && (
               <>
                 <Q hint="Для домашних и уличных тренировок">Какой инвентарь у вас есть</Q>
@@ -536,7 +553,7 @@ export function Onboarding({ edit, onDone }: { edit?: boolean; onDone: () => voi
             <Chips items={O.DIET_TYPE} isOn={(id) => p.dietType === id} onTap={(id) => update((x) => ({ ...x, dietType: id }))} />
             <TextArea label="Аллергии и непереносимость" value={p.allergies} placeholder="Например: лактоза, орехи" onChange={(v) => update((x) => ({ ...x, allergies: v }))} />
             <TextArea label="Что не едите или не любите" value={p.dislikedFoods} placeholder="Например: рыба, брокколи" onChange={(v) => update((x) => ({ ...x, dislikedFoods: v }))} />
-            <WorkoutKcalChoice p={p} base={base} onChange={(np) => setP(np)} />
+            {!isPregnant(p) && <WorkoutKcalChoice p={p} base={base} onChange={(np) => setP(np)} />}
           </>
         ),
       });
@@ -558,14 +575,14 @@ export function Onboarding({ edit, onDone }: { edit?: boolean; onDone: () => voi
       const f = buildForecast(p, a);
       return frame({
         title: f ? "Ваш прогноз" : "Что вас ждёт",
-        sub: f ? `Если держать темп, ${longRuDate(f.goalDate)} вы будете весить ${ru1(p.targetWeightKg ?? p.weightKg)} кг` : "Так обычно идёт путь при регулярных тренировках и норме питания",
+        sub: f ? `Если держать темп, ${longRuDate(f.goalDate)} вы будете весить ${ru1(p.targetWeightKg ?? p.weightKg)} кг` : womanState(p) !== "NONE" ? "Сейчас важнее всего самочувствие и силы" : "Так обычно идёт путь при регулярных тренировках и норме питания",
         next: "Мои нормы", noProgress: true, onNext: () => go("NORMS"),
         children: (
           <>
             {f && <ForecastChart f={f} />}
             {f && <ForecastTimeline f={f} />}
             {f && <p class="note">Прогноз по формуле. Вес колеблется день ото дня на 0,5–1 кг — смотрите на тренд, а не на одно взвешивание.</p>}
-            <Milestones goal={p.goal} />
+            {womanState(p) !== "NONE" ? <WomanNorms p={p} /> : <Milestones goal={p.goal} />}
           </>
         ),
       });

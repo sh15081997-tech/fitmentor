@@ -16,6 +16,9 @@ export function dec(v: number, digits = 2): string {
   return (+v.toFixed(digits)).toString().replace(".", ",");
 }
 
+/** One digit after the comma: 11,5 / 16 */
+export const ruDec = (v: number) => dec(v, 1);
+
 export function liters(ml: number): string {
   return dec(ml / 1000) + " л";
 }

@@ -1,6 +1,7 @@
 // Small shared pieces: a centered window and a short message at the bottom.
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { Icons } from "./icons";
 
 export function Window({ title, onClose, children, actions }: { title: string; onClose: () => void; children: ComponentChildren; actions?: ComponentChildren }) {
   useEffect(() => {
@@ -14,6 +15,20 @@ export function Window({ title, onClose, children, actions }: { title: string; o
         <h2>{title}</h2>
         {children}
         <div class="actions">{actions ?? <button class="btn wide" onClick={onClose}>Понятно</button>}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Full-screen page with a back button (norms, AI, colours, the cycle). */
+export function Sheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: ComponentChildren }) {
+  return (
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={title}>
+      <div class="wiz">
+        <div class="wiz-top"><button class="round" aria-label="Назад" onClick={onClose}><Icons.Back /></button></div>
+        <h1>{title}</h1>
+        {sub && <p class="sub">{sub}</p>}
+        {children}
       </div>
     </div>
   );

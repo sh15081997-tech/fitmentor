@@ -99,9 +99,17 @@ async function zxingScan(video: HTMLVideoElement, onCode: (code: string) => void
   }
 }
 
-/** Dictation for «Голосом»: Safari's speech recognition when present. */
+/** iPhone, iPod and iPad (an iPad says it is a Mac, but a Mac has no touch screen). */
+export function isIos(nav: { userAgent: string; maxTouchPoints?: number } = navigator): boolean {
+  return /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && (nav.maxTouchPoints ?? 0) > 1);
+}
+
+/**
+ * Dictation for «Голосом». Never on iOS: in an app opened from the home screen Safari's recognition may never report
+ * the end (WebKit bug 321436) and the app hung; there the keyboard's own microphone is used instead.
+ */
 export function speechSupported(): boolean {
-  return !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+  return !isIos() && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
 }
 
 export function listen(onText: (text: string) => void, onEnd: (error: string | null) => void): () => void {
@@ -112,6 +120,17 @@ export function listen(onText: (text: string) => void, onEnd: (error: string | n
   rec.maxAlternatives = 1;
   let said = "";
   let error: string | null = null;
+  let over = false;
+  const finish = () => {
+    if (over) return;
+    over = true;
+    clearTimeout(guard);
+    if (said && !error) onText(said);
+    onEnd(said ? null : error ?? "Ничего не услышал. Попробуйте ещё раз.");
+  };
+  // The browser may forget to say that it stopped listening: never wait for it forever.
+  const giveUp = () => { try { rec.abort(); } catch { /* already stopped */ } finish(); };
+  let guard = window.setTimeout(giveUp, 20_000);
   rec.onresult = (e: any) => {
     said = Array.from(e.results as ArrayLike<any>).map((r: any) => r[0]?.transcript ?? "").join(" ").trim();
   };
@@ -120,10 +139,12 @@ export function listen(onText: (text: string) => void, onEnd: (error: string | n
       ? "Нет доступа к микрофону или распознаванию речи. Разрешите его в настройках — или опишите еду текстом (на клавиатуре айфона есть кнопка микрофона)."
       : e.error === "no-speech" ? "Ничего не услышал. Попробуйте ещё раз." : "Распознавание речи не сработало. Опишите еду текстом.";
   };
-  rec.onend = () => {
-    if (said && !error) onText(said);
-    onEnd(said ? null : error ?? "Ничего не услышал. Попробуйте ещё раз.");
+  rec.onend = finish;
+  try { rec.start(); } catch { error = "Распознавание речи не сработало. Опишите еду текстом."; finish(); }
+  return () => {
+    if (over) return;
+    clearTimeout(guard);
+    guard = window.setTimeout(giveUp, 1500);
+    try { rec.stop(); } catch { finish(); }
   };
-  rec.start();
-  return () => { try { rec.stop(); } catch { /* already stopped */ } };
 }
